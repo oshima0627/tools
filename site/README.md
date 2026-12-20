@@ -30,7 +30,7 @@ npm run clean
 | パス | 内容 |
 |---|---|
 | `data/pricing-data.json` | 公式料金の正。金額・税区分・URLを改変しない |
-| `data/affiliate-links.json` | ASPリンクの任意スロット。`null` のあいだは公式URL |
+| `data/affiliate-links.json` | ASPリンクの任意スロット。`null` のあいだは公式URL。`impressionUrl` があるときは計測用 1×1 画像を出す |
 | `content/site.json` | サイト設定。`webAnalyticsToken` が空のあいだは解析ビーコンを出さない |
 | `lib/engine.mjs` | 計算モデル（ビルドとテストが使う） |
 | `lib/affiliate.mjs` | ASPリンクの検証と、CTA／出典の組み立て |

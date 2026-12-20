@@ -445,9 +445,18 @@ export function affiliateSlotUrl(slot) {
   return null;
 }
 
+export function affiliateSlotImpressionUrl(slot) {
+  if (!slot || typeof slot !== 'object' || Array.isArray(slot)) return null;
+  if (typeof slot.impressionUrl !== 'string') return null;
+  const href = slot.impressionUrl.trim();
+  return href || null;
+}
+
 export function officialHref(plan, affiliateLinks) {
   const slot = affiliateLinks && affiliateLinks.links ? affiliateLinks.links[plan.serviceId] : null;
   const href = affiliateSlotUrl(slot);
-  if (href) return { href, sponsored: true };
-  return { href: plan.pricingUrl, sponsored: false };
+  if (href) {
+    return { href, sponsored: true, impressionUrl: affiliateSlotImpressionUrl(slot) };
+  }
+  return { href: plan.pricingUrl, sponsored: false, impressionUrl: null };
 }

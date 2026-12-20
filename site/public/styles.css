@@ -123,6 +123,8 @@ h3 { font-size: 1.1rem; margin: 1.6rem 0 .7rem; }
   .scroll-hint { display: block; }
 }
 td .note { display: block; margin-top: .3rem; white-space: normal; max-width: 16rem; }
+td:last-child { min-width: 11.5rem; }
+td:last-child a, .source-ad { white-space: nowrap; }
 table {
   border-collapse: collapse;
   width: 100%;
