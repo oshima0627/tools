@@ -38,3 +38,12 @@ test('プレースホルダや捏造を示す文字列が無い', () => {
     assert.equal(text.includes(bad), false, bad);
   }
 });
+
+test('affiliate-links.json は24スロットすべて null', () => {
+  const affiliate = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../data/affiliate-links.json'), 'utf8'));
+  const keys = Object.keys(affiliate.links);
+  assert.equal(keys.length, 24);
+  for (const key of keys) {
+    assert.equal(affiliate.links[key], null, key);
+  }
+});

@@ -2,20 +2,26 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { marked } from 'marked';
 import {
-  CATEGORY_SLUGS,
   calculatePlan,
   formatYen,
   isMfSharedPlan,
   isStale,
-  officialHref,
   planCategories,
   taxLabel,
 } from './lib/engine.mjs';
+import {
+  analyticsBeaconHtml,
+  analyticsPrivacyIssue,
+  sourceBlockHtml,
+  tableSourceCellHtml,
+  validateAffiliateLinks,
+} from './lib/affiliate.mjs';
 
 const ROOT = import.meta.dirname;
 const DIST = path.join(ROOT, 'dist');
 const CHECKED_AT = '2026-12-20';
 const ORIGIN_FALLBACK = 'https://tools.nexeed-lab.com';
+const OG_IMAGE_PATH = '/img/og/site.png';
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -106,9 +112,34 @@ function jsonLd(obj) {
   return JSON.stringify(obj).replaceAll('<', '\\u003c');
 }
 
+function siteGraph(site, pageNodes) {
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebSite',
+        '@id': `${site.origin}/#website`,
+        name: site.name,
+        url: `${site.origin}/`,
+        description: site.description,
+        inLanguage: site.lang || 'ja',
+        publisher: { '@id': `${site.origin}/#organization` },
+      },
+      {
+        '@type': 'Organization',
+        '@id': `${site.origin}/#organization`,
+        name: 'Nexeed Lab',
+        url: 'https://nexeed-lab.com/',
+      },
+      ...pageNodes,
+    ],
+  };
+}
+
 function layout(site, page) {
   const tpl = fs.readFileSync(path.join(ROOT, 'templates/base.html'), 'utf8');
   const canonical = `${site.origin}${page.path}`;
+  const ogImage = `${site.origin}${OG_IMAGE_PATH}`;
   return tpl
     .replaceAll('{{lang}}', site.lang)
     .replaceAll('{{title}}', esc(page.title))
@@ -116,6 +147,7 @@ function layout(site, page) {
     .replaceAll('{{canonical}}', canonical)
     .replaceAll('{{robots}}', page.robots || '')
     .replaceAll('{{ogType}}', page.ogType || 'website')
+    .replaceAll('{{ogImage}}', ogImage)
     .replaceAll('{{siteName}}', esc(site.name))
     .replaceAll('{{jsonLd}}', jsonLd(page.jsonLd))
     .replaceAll('{{nav}}', navHtml(site, page.navCurrent || ''))
@@ -123,6 +155,7 @@ function layout(site, page) {
     .replaceAll('{{breadcrumb}}', page.breadcrumb || '')
     .replaceAll('{{content}}', page.content)
     .replaceAll('{{disclaimer}}', esc(site.disclaimer))
+    .replaceAll('{{analytics}}', analyticsBeaconHtml(site, esc))
     .replaceAll('{{year}}', '2026');
 }
 
@@ -135,13 +168,10 @@ function consultCta(site) {
 }
 
 function sourceBlock(plan, affiliate) {
-  const link = officialHref(plan, affiliate);
-  const rel = link.sponsored ? 'sponsored noopener noreferrer' : 'noopener noreferrer';
-  const ad = link.sponsored ? ' <span class="muted">広告</span>' : '';
   const stale = isStale(plan.checkedAt, new Date().toISOString().slice(0, 10))
     ? '<p class="warn">情報が古い可能性があります（確認日から90日超）。</p>'
     : '';
-  return `${stale}<p class="source-box">公式料金ページ（確認日: ${esc(plan.checkedAt)}）: <a href="${esc(link.href)}" rel="${rel}">${esc(plan.pricingUrl)}</a>${ad}</p>`;
+  return sourceBlockHtml(plan, affiliate, esc, stale);
 }
 
 function priceCell(plan) {
@@ -193,7 +223,7 @@ function comparisonTable(plans, affiliate) {
         <td>${esc(included)}</td>
         <td>${esc(extra)}</td>
         <td>${esc(free)}</td>
-        <td><a href="${esc(plan.pricingUrl)}" rel="noopener noreferrer">公式</a><br><span class="note">確認日: ${esc(plan.checkedAt)}</span></td>
+        <td>${tableSourceCellHtml(plan, affiliate, esc)}</td>
       </tr>`;
     })
     .join('');
@@ -211,7 +241,7 @@ function simulatorHtml(site, categoryId) {
       return `<label><input type="checkbox" name="category" value="${c.id}"${checked}${disabled}> ${esc(c.name)}</label>`;
     })
     .join('');
-  return `<section class="sim" id="simulator" data-pricing="/pricing-data.json"${categoryId ? ` data-category="${categoryId}"` : ''}>
+  return `<section class="sim" id="simulator" data-pricing="/pricing-data.json" data-affiliate="/affiliate-links.json"${categoryId ? ` data-category="${categoryId}"` : ''}>
     <h2>人数×機能別 月額・年額シミュレーター</h2>
     <div class="sim-grid">
       <div>
@@ -269,27 +299,35 @@ function build() {
   const site = readJson(path.join(ROOT, 'content/site.json'));
   const data = readJson(path.join(ROOT, 'data/pricing-data.json'));
   const affiliate = readJson(path.join(ROOT, 'data/affiliate-links.json'));
+  const privacyRaw = fs.readFileSync(path.join(ROOT, 'content/pages/privacy.md'), 'utf8');
   site.origin = site.origin || ORIGIN_FALLBACK;
   assertPricing(data);
+  validateAffiliateLinks(affiliate, data);
+  const analyticsIssue = analyticsPrivacyIssue(site, privacyRaw);
+  if (analyticsIssue) throw new Error(analyticsIssue);
+  analyticsBeaconHtml(site, esc);
+
+  const ogFile = path.join(ROOT, 'public', OG_IMAGE_PATH.replace(/^\//, ''));
+  if (!fs.existsSync(ogFile)) {
+    throw new Error(`OGP画像がありません: ${OG_IMAGE_PATH}`);
+  }
 
   fs.rmSync(DIST, { recursive: true, force: true });
   fs.mkdirSync(DIST, { recursive: true });
   copyDir(path.join(ROOT, 'public'), DIST);
   writeFile(path.join(DIST, 'pricing-data.json'), JSON.stringify(data));
+  writeFile(path.join(DIST, 'affiliate-links.json'), JSON.stringify(affiliate));
   writeFile(path.join(DIST, 'engine.js'), engineBrowserSource());
 
   const urls = [];
 
-  const homeJson = {
-    '@context': 'https://schema.org',
-    '@graph': [
-      { '@type': 'WebPage', name: site.name, url: `${site.origin}/`, description: site.description },
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: [{ '@type': 'ListItem', position: 1, name: 'ホーム', item: `${site.origin}/` }],
-      },
-    ],
-  };
+  const homeJson = siteGraph(site, [
+    { '@type': 'WebPage', name: site.name, url: `${site.origin}/`, description: site.description },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [{ '@type': 'ListItem', position: 1, name: 'ホーム', item: `${site.origin}/` }],
+    },
+  ]);
   const homeContent = `
     <h1>${esc(site.tagline)}</h1>
     <p class="lead">${esc(site.description)}</p>
@@ -349,19 +387,16 @@ function build() {
           { path: pagePath, label: cat.name },
         ]),
         content,
-        jsonLd: {
-          '@context': 'https://schema.org',
-          '@graph': [
-            { '@type': 'WebPage', name: cat.title, url: `${site.origin}${pagePath}`, description: cat.description },
-            {
-              '@type': 'BreadcrumbList',
-              itemListElement: [
-                { '@type': 'ListItem', position: 1, name: 'ホーム', item: `${site.origin}/` },
-                { '@type': 'ListItem', position: 2, name: cat.name, item: `${site.origin}${pagePath}` },
-              ],
-            },
-          ],
-        },
+        jsonLd: siteGraph(site, [
+          { '@type': 'WebPage', name: cat.title, url: `${site.origin}${pagePath}`, description: cat.description },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'ホーム', item: `${site.origin}/` },
+              { '@type': 'ListItem', position: 2, name: cat.name, item: `${site.origin}${pagePath}` },
+            ],
+          },
+        ]),
       }),
     );
     urls.push(pagePath);
@@ -381,7 +416,16 @@ function build() {
       content: `<h1>ツール一覧</h1>${prBlock(site)}<ul>${services
         .map((s) => `<li><a href="/tools/${s.serviceId}/">${esc(s.name)}</a></li>`)
         .join('')}</ul>`,
-      jsonLd: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'ツール一覧', url: `${site.origin}/tools/` },
+      jsonLd: siteGraph(site, [
+        { '@type': 'WebPage', name: 'ツール一覧', url: `${site.origin}/tools/` },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'ホーム', item: `${site.origin}/` },
+            { '@type': 'ListItem', position: 2, name: 'ツール一覧', item: `${site.origin}/tools/` },
+          ],
+        },
+      ]),
     }),
   );
   urls.push('/tools/');
@@ -416,12 +460,21 @@ function build() {
           { path: pagePath, label: svc.name },
         ]),
         content,
-        jsonLd: {
-          '@context': 'https://schema.org',
-          '@type': 'WebPage',
-          name: svc.name,
-          url: `${site.origin}${pagePath}`,
-        },
+        jsonLd: siteGraph(site, [
+          {
+            '@type': 'WebPage',
+            name: svc.name,
+            url: `${site.origin}${pagePath}`,
+          },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'ホーム', item: `${site.origin}/` },
+              { '@type': 'ListItem', position: 2, name: cat ? cat.name : '分野', item: `${site.origin}${cat ? `/${cat.slug}/` : '/'}` },
+              { '@type': 'ListItem', position: 3, name: svc.name, item: `${site.origin}${pagePath}` },
+            ],
+          },
+        ]),
       }),
     );
     urls.push(pagePath);
@@ -442,12 +495,20 @@ function build() {
           { path: pagePath, label: fm.title },
         ]),
         content: `<article class="post"><h1>${esc(fm.title)}</h1>${prBlock(site)}${marked.parse(body)}</article>`,
-        jsonLd: {
-          '@context': 'https://schema.org',
-          '@type': 'WebPage',
-          name: fm.title,
-          url: `${site.origin}${pagePath}`,
-        },
+        jsonLd: siteGraph(site, [
+          {
+            '@type': 'WebPage',
+            name: fm.title,
+            url: `${site.origin}${pagePath}`,
+          },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'ホーム', item: `${site.origin}/` },
+              { '@type': 'ListItem', position: 2, name: fm.title, item: `${site.origin}${pagePath}` },
+            ],
+          },
+        ]),
       }),
     );
     urls.push(pagePath);
@@ -475,7 +536,16 @@ function build() {
         { path: '/sitemap/', label: 'サイトマップ' },
       ]),
       content: sitemapBody,
-      jsonLd: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'サイトマップ', url: `${site.origin}/sitemap/` },
+      jsonLd: siteGraph(site, [
+        { '@type': 'WebPage', name: 'サイトマップ', url: `${site.origin}/sitemap/` },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'ホーム', item: `${site.origin}/` },
+            { '@type': 'ListItem', position: 2, name: 'サイトマップ', item: `${site.origin}/sitemap/` },
+          ],
+        },
+      ]),
     }),
   );
   urls.push('/sitemap/');
@@ -488,7 +558,7 @@ function build() {
       description: '指定されたページは見つかりませんでした。',
       robots: '<meta name="robots" content="noindex">',
       content: '<h1>ページが見つかりません</h1><p><a href="/">トップへ戻る</a></p>',
-      jsonLd: { '@context': 'https://schema.org', '@type': 'WebPage', name: '404' },
+      jsonLd: siteGraph(site, [{ '@type': 'WebPage', name: '404' }]),
     }),
   );
 

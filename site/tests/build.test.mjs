@@ -26,7 +26,10 @@ test('build succeeds and writes required files', () => {
     'simulator.js',
     'engine.js',
     'pricing-data.json',
+    'affiliate-links.json',
     'tools/index.html',
+    'img/og/site.png',
+    '_headers',
   ];
   for (const file of required) {
     assert.equal(fs.existsSync(path.join(dist, file)), true, file);
@@ -57,4 +60,53 @@ test('home page has the live simulator', () => {
   assert.match(html, /人数×機能別 月額・年額シミュレーター/);
   assert.match(html, /id="simulator"/);
   assert.match(html, /engine.js/);
+  assert.match(html, /data-affiliate="\/affiliate-links.json"/);
+});
+
+test('all generated HTML includes OGP image tags and sitewide JSON-LD', () => {
+  const pages = [
+    'index.html',
+    'accounting/index.html',
+    'invoice-expense/index.html',
+    'attendance/index.html',
+    'chat-groupware/index.html',
+    'about/index.html',
+    'privacy/index.html',
+    'sitemap/index.html',
+    '404.html',
+    'tools/index.html',
+    'tools/slack/index.html',
+  ];
+  for (const file of pages) {
+    const html = fs.readFileSync(path.join(dist, file), 'utf8');
+    assert.match(html, /property="og:image" content="https:\/\/tools\.nexeed-lab\.com\/img\/og\/site\.png"/, file);
+    assert.match(html, /property="og:image:width" content="1200"/, file);
+    assert.match(html, /property="og:image:height" content="630"/, file);
+    assert.match(html, /name="twitter:card" content="summary_large_image"/, file);
+    assert.match(html, /"@type":"WebSite"/, file);
+    assert.match(html, /"@type":"Organization"/, file);
+    assert.match(html, /"name":"Nexeed Lab"/, file);
+    assert.match(html, /https:\/\/nexeed-lab\.com\//, file);
+    assert.doesNotMatch(html, /static\.cloudflareinsights\.com/, file);
+  }
+});
+
+test('OGP image is 1200x630 PNG and cache headers cover static assets', () => {
+  const png = fs.readFileSync(path.join(dist, 'img/og/site.png'));
+  assert.equal(png.subarray(1, 4).toString(), 'PNG');
+  assert.equal(png.readUInt32BE(16), 1200);
+  assert.equal(png.readUInt32BE(20), 630);
+  const headers = fs.readFileSync(path.join(dist, '_headers'), 'utf8');
+  assert.match(headers, /\/styles\.css/);
+  assert.match(headers, /\/img\/\*/);
+  assert.match(headers, /Cache-Control: public, max-age=86400/);
+});
+
+test('null ASP slots keep official URLs on comparison tables', () => {
+  const html = fs.readFileSync(path.join(dist, 'attendance/index.html'), 'utf8');
+  assert.match(html, /href="https:\/\/jobcan\.ne\.jp\/price" rel="noopener noreferrer">公式</);
+  assert.doesNotMatch(html, /rel="sponsored noopener noreferrer"/);
+  const source = fs.readFileSync(path.join(dist, 'tools/slack/index.html'), 'utf8');
+  assert.match(source, /公式料金ページ（確認日: 2026-12-20）/);
+  assert.match(source, /https:\/\/slack\.com\/intl\/ja-jp\/pricing/);
 });

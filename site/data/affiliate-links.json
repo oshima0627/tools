@@ -1,5 +1,5 @@
 {
-  "note": "ASP提携後に登録する任意スロット。null のあいだは公式料金ページへ誘導する。報酬単価は未確認のため記載しない。",
+  "note": "ASP提携後に登録する任意スロット。null のあいだは公式料金ページへ誘導する。値を入れる場合は https:// のURL文字列、または {url, asp, checkedAt}。報酬単価は未確認のため記載しない。",
   "links": {
     "freee-accounting-corp": null,
     "freee-accounting-ind": null,
