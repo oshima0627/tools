@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{canonical}}">
+{{robots}}
+<meta property="og:type" content="{{ogType}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{canonical}}">
+<meta property="og:site_name" content="{{siteName}}">
+<meta property="og:locale" content="ja_JP">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+<script type="application/ld+json">{{jsonLd}}</script>
+</head>
+<body>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="site-name" href="/">{{siteName}}</a>
+    <nav class="gnav" aria-label="サイト内メニュー">{{nav}}</nav>
+  </div>
+</header>
+<div class="l-wrap">
+  <main class="l-main">
+    {{breadcrumb}}
+    {{content}}
+  </main>
+</div>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <nav class="fnav" aria-label="フッターメニュー">{{fnav}}</nav>
+    <p class="note">{{disclaimer}}</p>
+    <p class="copy">&copy; {{year}} {{siteName}}</p>
+  </div>
+</footer>
+</body>
+</html>

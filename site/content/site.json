@@ -1,0 +1,46 @@
+{
+  "name": "業務ツール見積もり帳",
+  "tagline": "公式料金表から、人数と機能で月額・年額を試算する",
+  "description": "中小企業・個人事業主向けに、クラウド会計・請求書／経費精算・勤怠管理・チャット／グループウェアの公式料金を確認日つきで並べ、人数と支払サイクルから月額・年額の目安を計算します。",
+  "lang": "ja",
+  "origin": "https://tools.nexeed-lab.com",
+  "consultUrl": "https://nexeed-lab.com/",
+  "checkedAt": "2026-12-20",
+  "categories": [
+    {
+      "id": "accounting",
+      "slug": "accounting",
+      "name": "クラウド会計",
+      "title": "クラウド会計の公式料金比較｜人数と年払い／月払いで試算",
+      "description": "freee会計、マネーフォワード クラウド、弥生会計 Next、やよいの青色申告 オンラインの公式料金を、確認日つきで比較します。"
+    },
+    {
+      "id": "invoice_expense",
+      "slug": "invoice-expense",
+      "name": "請求書・経費精算",
+      "title": "請求書・経費精算の公式料金比較｜公開価格と要見積もりを分けて表示",
+      "description": "freee請求書、Misoca、楽楽精算、バクラクなどの公式料金を比較します。金額非公開のサービスは要見積もりと表示します。"
+    },
+    {
+      "id": "attendance",
+      "slug": "attendance",
+      "name": "勤怠管理",
+      "title": "勤怠管理の公式料金比較｜従業員数と機能数で月額を試算",
+      "description": "ジョブカン勤怠管理、KING OF TIME、freee勤怠管理Plus、スマレジ・タイムカードの公式料金を比較します。"
+    },
+    {
+      "id": "chat_groupware",
+      "slug": "chat-groupware",
+      "name": "チャット／グループウェア",
+      "title": "チャット／グループウェアの公式料金比較｜ユーザー数で月額を試算",
+      "description": "Slack、Google Workspace、Microsoft 365 Business、Chatwork、LINE WORKS の公式料金を比較します。"
+    }
+  ],
+  "nav": [
+    { "path": "/about/", "label": "運営者情報" },
+    { "path": "/privacy/", "label": "プライバシーポリシー" },
+    { "path": "/sitemap/", "label": "サイトマップ" }
+  ],
+  "prLabel": "このページには広告・PRを含む場合があります。料金リンクは、ASP提携前は公式料金ページへ誘導しています。",
+  "disclaimer": "掲載料金は確認日時点の公式情報です。最新の料金・条件は各公式サイトでご確認ください。試算は概算であり、オプション・キャンペーン・契約条件により実際の請求額は異なります。"
+}

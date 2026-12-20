@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tools",
+  "compatibility_date": "2026-08-24",
+
+  // 静的アセットが本体。Worker は ASSETS へ渡すだけの薄い層。
+  "main": "src/index.js",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  },
+
+  "routes": [
+    { "pattern": "tools.nexeed-lab.com", "custom_domain": true }
+  ],
+
+  "observability": {
+    "enabled": true
+  }
+}
