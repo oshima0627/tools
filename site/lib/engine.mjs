@@ -432,8 +432,22 @@ export function combineResults(selectedPlans, input, data) {
   };
 }
 
+export function affiliateSlotUrl(slot) {
+  if (slot == null || slot === '') return null;
+  if (typeof slot === 'string') {
+    const href = slot.trim();
+    return href || null;
+  }
+  if (typeof slot === 'object' && typeof slot.url === 'string') {
+    const href = slot.url.trim();
+    return href || null;
+  }
+  return null;
+}
+
 export function officialHref(plan, affiliateLinks) {
   const slot = affiliateLinks && affiliateLinks.links ? affiliateLinks.links[plan.serviceId] : null;
-  if (slot) return { href: slot, sponsored: true };
+  const href = affiliateSlotUrl(slot);
+  if (href) return { href, sponsored: true };
   return { href: plan.pricingUrl, sponsored: false };
 }

@@ -97,12 +97,13 @@ h3 { font-size: 1.1rem; margin: 1.6rem 0 .7rem; }
 .lead { font-size: 1.05rem; }
 .note, .muted { color: var(--muted); font-size: .9rem; }
 
-.pr-notice, .disclaimer, .source-box, .cta, .warn {
+.pr-notice, .disclaimer, .source-box, .cta, .warn, .affiliate-cta {
   margin: 1rem 0 1.4rem;
   padding: .85rem 1rem;
   border: 1px solid var(--line);
   background: var(--surface);
 }
+.affiliate-cta { border-left: 4px solid var(--navy); }
 .pr-notice { border-left: 4px solid var(--navy); }
 .warn { background: var(--warn-bg); border-color: var(--warn-line); }
 .cta { background: #f7f9fc; }

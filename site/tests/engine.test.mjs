@@ -6,6 +6,7 @@ import {
   calculatePlan,
   combineResults,
   formatYen,
+  officialHref,
   simulate,
   taxLabel,
 } from '../lib/engine.mjs';
@@ -106,4 +107,22 @@ test('simulate は分野ごとに結果を返す', () => {
 
 test('formatYen', () => {
   assert.equal(formatYen(30000), '30,000円');
+});
+
+test('officialHref は ASP スロットが null なら公式URLを返す', () => {
+  const plan = byId['slack-pro'];
+  const link = officialHref(plan, { links: { slack: null } });
+  assert.equal(link.href, plan.pricingUrl);
+  assert.equal(link.sponsored, false);
+});
+
+test('officialHref はダミーASP URL を sponsored として返す', () => {
+  const plan = byId['slack-pro'];
+  const dummy = 'https://px.a8.net/svt/ejp?a8mat=3TESTSLOT01';
+  const fromString = officialHref(plan, { links: { slack: dummy } });
+  assert.equal(fromString.href, dummy);
+  assert.equal(fromString.sponsored, true);
+  const fromObject = officialHref(plan, { links: { slack: { url: dummy, asp: 'A8.net', checkedAt: '2026-12-20' } } });
+  assert.equal(fromObject.href, dummy);
+  assert.equal(fromObject.sponsored, true);
 });

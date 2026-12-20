@@ -10,6 +10,8 @@
 - `model`: `per_user` / `base_plus_extra_users` / `per_user_with_minimum` / `flat` / `quote`
 - 必須: `pricingUrl`, `checkedAt`
 - ASPリンクは `site/data/affiliate-links.json` の任意スロット。`null` のあいだは公式料金URLを使う
+- スロットに値を入れる場合は `https://` のURL文字列、または `{ "url", "asp", "checkedAt" }`。`http://`、プレースホルダ、未確定値はビルドとテストで拒否する
+- ASPリンクがあるときは、CTA（広告/PR表記、`rel="sponsored noopener noreferrer"`）と公式料金ページの出典を分けて出す。比較表とシミュレーターも同じ規則に従う
 
 ビルドは `pricingUrl` / `checkedAt` が欠けたプランで失敗する。`checkedAt` から90日を超えたプランには「情報が古い可能性があります」を表示する。
 

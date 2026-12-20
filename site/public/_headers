@@ -1,0 +1,14 @@
+/styles.css
+  Cache-Control: public, max-age=86400
+
+/simulator.js
+  Cache-Control: public, max-age=86400
+
+/engine.js
+  Cache-Control: public, max-age=86400
+
+/favicon.svg
+  Cache-Control: public, max-age=86400
+
+/img/*
+  Cache-Control: public, max-age=86400

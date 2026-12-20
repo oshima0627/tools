@@ -31,8 +31,12 @@ npm run clean
 |---|---|
 | `data/pricing-data.json` | 公式料金の正。金額・税区分・URLを改変しない |
 | `data/affiliate-links.json` | ASPリンクの任意スロット。`null` のあいだは公式URL |
+| `content/site.json` | サイト設定。`webAnalyticsToken` が空のあいだは解析ビーコンを出さない |
 | `lib/engine.mjs` | 計算モデル（ビルドとテストが使う） |
+| `lib/affiliate.mjs` | ASPリンクの検証と、CTA／出典の組み立て |
 | `public/simulator.js` | ブラウザ上の試算UI |
+| `public/_headers` | 静的アセットの Cache-Control |
+| `public/img/og/site.png` | 共通OGP画像（1200×630） |
 | `build.mjs` | 静的HTML生成 |
 
 デザインは sunpou と同じトークン（背景 `#fcfcfc`、本文 `#434347`、紺 `#213555`）。
