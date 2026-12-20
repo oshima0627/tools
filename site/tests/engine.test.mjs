@@ -125,4 +125,16 @@ test('officialHref はダミーASP URL を sponsored として返す', () => {
   const fromObject = officialHref(plan, { links: { slack: { url: dummy, asp: 'A8.net', checkedAt: '2026-12-20' } } });
   assert.equal(fromObject.href, dummy);
   assert.equal(fromObject.sponsored, true);
+  assert.equal(fromObject.impressionUrl, null);
+  const withImp = officialHref(plan, {
+    links: {
+      slack: {
+        url: dummy,
+        impressionUrl: 'https://px.a8.net/svt/impression?a8mat=3TESTSLOT01',
+        asp: 'A8.net',
+        verifiedAt: '2026-12-21',
+      },
+    },
+  });
+  assert.equal(withImp.impressionUrl, 'https://px.a8.net/svt/impression?a8mat=3TESTSLOT01');
 });

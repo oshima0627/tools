@@ -39,11 +39,32 @@ test('プレースホルダや捏造を示す文字列が無い', () => {
   }
 });
 
-test('affiliate-links.json は24スロットすべて null', () => {
+test('affiliate-links.json は弥生3サービスのみ登録し、残り21は null', () => {
   const affiliate = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../data/affiliate-links.json'), 'utf8'));
   const keys = Object.keys(affiliate.links);
   assert.equal(keys.length, 24);
+  const registered = {
+    'yayoi-kaikei-next': {
+      url: 'https://af.moshimo.com/af/c/click?a_id=6008347&p_id=914&pc_id=1138&pl_id=14185',
+      impressionUrl: 'https://i.moshimo.com/af/i/impression?a_id=6008347&p_id=914&pc_id=1138&pl_id=14185',
+      asp: 'moshimo',
+      verifiedAt: '2026-12-21',
+    },
+    'yayoi-aoiro': {
+      url: 'https://af.moshimo.com/af/c/click?a_id=6008347&p_id=914&pc_id=1138&pl_id=12106',
+      impressionUrl: 'https://i.moshimo.com/af/i/impression?a_id=6008347&p_id=914&pc_id=1138&pl_id=12106',
+      asp: 'moshimo',
+      verifiedAt: '2026-12-21',
+    },
+    misoca: {
+      url: 'https://af.moshimo.com/af/c/click?a_id=6008347&p_id=914&pc_id=1138&pl_id=18404',
+      impressionUrl: 'https://i.moshimo.com/af/i/impression?a_id=6008347&p_id=914&pc_id=1138&pl_id=18404',
+      asp: 'moshimo',
+      verifiedAt: '2026-12-21',
+    },
+  };
   for (const key of keys) {
-    assert.equal(affiliate.links[key], null, key);
+    if (registered[key]) assert.deepEqual(affiliate.links[key], registered[key], key);
+    else assert.equal(affiliate.links[key], null, key);
   }
 });

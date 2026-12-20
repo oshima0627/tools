@@ -50,7 +50,7 @@ function validateSlot(slot, label) {
     return;
   }
   if (typeof slot !== 'object' || Array.isArray(slot)) {
-    throw new Error(`${label}: スロットは null、https URL、または { url, asp, checkedAt } である必要があります`);
+    throw new Error(`${label}: スロットは null、https URL、または { url, asp, verifiedAt または checkedAt } である必要があります`);
   }
   validateAffiliateUrl(slot.url, `${label}.url`);
   if (typeof slot.asp !== 'string' || !slot.asp.trim()) {
@@ -59,9 +59,30 @@ function validateSlot(slot, label) {
   if (PLACEHOLDER_RE.test(slot.asp)) {
     throw new Error(`${label}: ASP名がプレースホルダです`);
   }
-  if (!isIsoDate(slot.checkedAt)) {
+  const verifiedAt = slot.verifiedAt ?? slot.checkedAt;
+  if (!isIsoDate(verifiedAt)) {
+    throw new Error(`${label}: 確認日（verifiedAt または checkedAt）が YYYY-MM-DD ではありません`);
+  }
+  if (slot.verifiedAt != null && !isIsoDate(slot.verifiedAt)) {
+    throw new Error(`${label}: 確認日（verifiedAt）が YYYY-MM-DD ではありません`);
+  }
+  if (slot.checkedAt != null && !isIsoDate(slot.checkedAt)) {
     throw new Error(`${label}: 確認日（checkedAt）が YYYY-MM-DD ではありません`);
   }
+  if (Object.prototype.hasOwnProperty.call(slot, 'impressionUrl') && slot.impressionUrl != null && slot.impressionUrl !== '') {
+    validateAffiliateUrl(slot.impressionUrl, `${label}.impressionUrl`);
+  } else if (slot.impressionUrl === '') {
+    throw new Error(`${label}: impressionUrl が空です`);
+  }
+}
+
+export function impressionPixelHtml(impressionUrl, esc) {
+  if (!impressionUrl) return '';
+  return `<img src="${esc(impressionUrl)}" width="1" height="1" style="border:none;" loading="lazy" alt="">`;
+}
+
+export function sponsoredAnchorHtml(href, label, esc) {
+  return `<a href="${esc(href)}" rel="sponsored noopener noreferrer" referrerpolicy="no-referrer-when-downgrade">${label}</a>`;
 }
 
 export function expectedServiceIds(pricingData) {
@@ -101,7 +122,7 @@ export function sourceBlockHtml(plan, affiliate, esc, staleHtml = '') {
   if (!link.sponsored) {
     return `${staleHtml}${official}`;
   }
-  return `${staleHtml}<p class="affiliate-cta"><a href="${esc(link.href)}" rel="sponsored noopener noreferrer">公式サイトを見る（PR・広告）</a></p>${official}`;
+  return `${staleHtml}<p class="affiliate-cta">${sponsoredAnchorHtml(link.href, '公式サイトを見る（PR・広告）', esc)}${impressionPixelHtml(link.impressionUrl, esc)}</p>${official}`;
 }
 
 export function tableSourceCellHtml(plan, affiliate, esc) {
@@ -110,7 +131,7 @@ export function tableSourceCellHtml(plan, affiliate, esc) {
   if (!link.sponsored) {
     return `<a href="${esc(plan.pricingUrl)}" rel="noopener noreferrer">公式</a><br>${checked}`;
   }
-  return `<a href="${esc(link.href)}" rel="sponsored noopener noreferrer">公式サイト（PR）</a> <span class="muted">広告</span><br><a href="${esc(plan.pricingUrl)}" rel="noopener noreferrer">公式料金</a><br>${checked}`;
+  return `<span class="source-ad">${sponsoredAnchorHtml(link.href, '公式サイト（PR）', esc)} <span class="muted">広告</span></span>${impressionPixelHtml(link.impressionUrl, esc)}<br><a href="${esc(plan.pricingUrl)}" rel="noopener noreferrer">公式料金</a><br>${checked}`;
 }
 
 export function analyticsToken(site) {

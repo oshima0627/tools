@@ -110,3 +110,46 @@ test('null ASP slots keep official URLs on comparison tables', () => {
   assert.match(source, /公式料金ページ（確認日: 2026-12-20）/);
   assert.match(source, /https:\/\/slack\.com\/intl\/ja-jp\/pricing/);
 });
+
+test('弥生3サービスのページはもしもリンクと impression 計測を出す', () => {
+  const cases = [
+    {
+      file: 'tools/yayoi-kaikei-next/index.html',
+      click: 'https://af.moshimo.com/af/c/click?a_id=6008347&amp;p_id=914&amp;pc_id=1138&amp;pl_id=14185',
+      impression: 'https://i.moshimo.com/af/i/impression?a_id=6008347&amp;p_id=914&amp;pc_id=1138&amp;pl_id=14185',
+    },
+    {
+      file: 'tools/yayoi-aoiro/index.html',
+      click: 'https://af.moshimo.com/af/c/click?a_id=6008347&amp;p_id=914&amp;pc_id=1138&amp;pl_id=12106',
+      impression: 'https://i.moshimo.com/af/i/impression?a_id=6008347&amp;p_id=914&amp;pc_id=1138&amp;pl_id=12106',
+    },
+    {
+      file: 'tools/misoca/index.html',
+      click: 'https://af.moshimo.com/af/c/click?a_id=6008347&amp;p_id=914&amp;pc_id=1138&amp;pl_id=18404',
+      impression: 'https://i.moshimo.com/af/i/impression?a_id=6008347&amp;p_id=914&amp;pc_id=1138&amp;pl_id=18404',
+    },
+  ];
+  for (const c of cases) {
+    const html = fs.readFileSync(path.join(dist, c.file), 'utf8');
+    assert.equal(html.includes(`href="${c.click}"`), true, c.file);
+    assert.match(html, /rel="sponsored noopener noreferrer"/, c.file);
+    assert.match(html, /referrerpolicy="no-referrer-when-downgrade"/, c.file);
+    assert.equal(
+      html.includes(`<img src="${c.impression}" width="1" height="1" style="border:none;" loading="lazy" alt="">`),
+      true,
+      c.file,
+    );
+    assert.match(html, /公式サイトを見る（PR・広告）/, c.file);
+    assert.match(html, /公式料金ページ（確認日: 2026-12-20）/, c.file);
+  }
+
+  const accounting = fs.readFileSync(path.join(dist, 'accounting/index.html'), 'utf8');
+  assert.equal(accounting.includes(cases[0].click), true);
+  assert.equal(accounting.includes(cases[1].click), true);
+  const invoice = fs.readFileSync(path.join(dist, 'invoice-expense/index.html'), 'utf8');
+  assert.equal(invoice.includes(cases[2].click), true);
+
+  const published = JSON.parse(fs.readFileSync(path.join(dist, 'affiliate-links.json'), 'utf8'));
+  assert.equal(published.links['yayoi-kaikei-next'].url, cases[0].click.replaceAll('&amp;', '&'));
+  assert.equal(published.links['smaregi-timecard'], null);
+});

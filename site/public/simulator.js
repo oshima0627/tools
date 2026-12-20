@@ -45,13 +45,24 @@
     return data.plans.find((p) => p.id === id);
   }
 
+  function impressionPixel(impressionUrl) {
+    if (!impressionUrl) return '';
+    return (
+      '<img src="' +
+      esc(impressionUrl) +
+      '" width="1" height="1" style="border:none;" loading="lazy" alt="">'
+    );
+  }
+
   function sourceLinks(plan, affiliate) {
     const link = Engine.officialHref(plan, affiliate);
     if (link.sponsored) {
       return (
         '<p><a href="' +
         esc(link.href) +
-        '" rel="sponsored noopener noreferrer">公式サイトを見る（PR・広告）</a></p>' +
+        '" rel="sponsored noopener noreferrer" referrerpolicy="no-referrer-when-downgrade">公式サイトを見る（PR・広告）</a>' +
+        impressionPixel(link.impressionUrl) +
+        '</p>' +
         '<p class="note">出典: 公式料金ページ（確認日: ' +
         esc(plan.checkedAt) +
         '） <a href="' +
