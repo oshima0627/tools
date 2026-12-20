@@ -1,0 +1,29 @@
+{
+  "note": "ASP提携後に登録する任意スロット。null のあいだは公式料金ページへ誘導する。報酬単価は未確認のため記載しない。",
+  "links": {
+    "freee-accounting-corp": null,
+    "freee-accounting-ind": null,
+    "mf-cloud-corp": null,
+    "mf-cloud-ind": null,
+    "yayoi-kaikei-next": null,
+    "yayoi-aoiro": null,
+    "freee-invoice": null,
+    "freee-expense": null,
+    "freee-spend": null,
+    "freee-invoice-receipt": null,
+    "misoca": null,
+    "rakuraku-seisan": null,
+    "rakuraku-meisai": null,
+    "bakuraku-expense": null,
+    "bakuraku-invoice": null,
+    "jobcan-kintai": null,
+    "kingoftime": null,
+    "freee-kintai-plus": null,
+    "smaregi-timecard": null,
+    "slack": null,
+    "google-workspace": null,
+    "microsoft-365-business": null,
+    "chatwork": null,
+    "line-works": null
+  }
+}

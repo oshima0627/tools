@@ -1,0 +1,505 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { marked } from 'marked';
+import {
+  CATEGORY_SLUGS,
+  calculatePlan,
+  formatYen,
+  isMfSharedPlan,
+  isStale,
+  officialHref,
+  planCategories,
+  taxLabel,
+} from './lib/engine.mjs';
+
+const ROOT = import.meta.dirname;
+const DIST = path.join(ROOT, 'dist');
+const CHECKED_AT = '2026-12-20';
+const ORIGIN_FALLBACK = 'https://tools.nexeed-lab.com';
+
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+function writeFile(file, contents) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, contents);
+}
+
+function esc(s) {
+  return String(s ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+function parseFrontMatter(raw) {
+  if (!raw.startsWith('---\n')) return { data: {}, body: raw };
+  const end = raw.indexOf('\n---\n', 4);
+  if (end < 0) return { data: {}, body: raw };
+  const data = {};
+  for (const line of raw.slice(4, end).split('\n')) {
+    const i = line.indexOf(':');
+    if (i < 0) continue;
+    data[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+  }
+  return { data, body: raw.slice(end + 5) };
+}
+
+function copyDir(src, dest) {
+  fs.mkdirSync(dest, { recursive: true });
+  for (const name of fs.readdirSync(src)) {
+    const from = path.join(src, name);
+    const to = path.join(dest, name);
+    if (fs.statSync(from).isDirectory()) copyDir(from, to);
+    else fs.copyFileSync(from, to);
+  }
+}
+
+function assertPricing(data) {
+  if (!data.plans || data.plans.length !== 61) {
+    throw new Error(`pricing-data.json のプラン数が 61 ではありません: ${data.plans ? data.plans.length : 0}`);
+  }
+  for (const plan of data.plans) {
+    if (!plan.pricingUrl || !/^https:\/\//.test(plan.pricingUrl)) {
+      throw new Error(`${plan.id}: pricingUrl がありません`);
+    }
+    if (!plan.checkedAt) throw new Error(`${plan.id}: checkedAt がありません`);
+    if (plan.checkedAt !== CHECKED_AT) {
+      throw new Error(`${plan.id}: checkedAt が ${CHECKED_AT} ではありません`);
+    }
+  }
+}
+
+function engineBrowserSource() {
+  const src = fs.readFileSync(path.join(ROOT, 'lib/engine.mjs'), 'utf8');
+  const exported = [];
+  const body = src.replace(/^export /gm, '');
+  for (const m of src.matchAll(/^export (?:async )?(?:function|const|let|class) ([A-Za-z0-9_]+)/gm)) {
+    exported.push(m[1]);
+  }
+  return `${body}\nwindow.ToolsEngine = { ${exported.join(', ')} };\n`;
+}
+
+function navHtml(site, current) {
+  const cats = site.categories
+    .map((c) => `<a href="/${c.slug}/"${current === c.slug ? ' aria-current="page"' : ''}>${esc(c.name)}</a>`)
+    .join('');
+  return cats;
+}
+
+function footerHtml(site) {
+  const cats = site.categories.map((c) => `<a href="/${c.slug}/">${esc(c.name)}</a>`).join('');
+  const pages = site.nav.map((n) => `<a href="${n.path}">${esc(n.label)}</a>`).join('');
+  return cats + pages;
+}
+
+function crumbs(items) {
+  const parts = items.map((it, i) =>
+    i < items.length - 1 ? `<a href="${it.path}">${esc(it.label)}</a><span>›</span>` : `<span>${esc(it.label)}</span>`,
+  );
+  return `<nav class="crumbs" aria-label="パンくず">${parts.join('')}</nav>`;
+}
+
+function jsonLd(obj) {
+  return JSON.stringify(obj).replaceAll('<', '\\u003c');
+}
+
+function layout(site, page) {
+  const tpl = fs.readFileSync(path.join(ROOT, 'templates/base.html'), 'utf8');
+  const canonical = `${site.origin}${page.path}`;
+  return tpl
+    .replaceAll('{{lang}}', site.lang)
+    .replaceAll('{{title}}', esc(page.title))
+    .replaceAll('{{description}}', esc(page.description))
+    .replaceAll('{{canonical}}', canonical)
+    .replaceAll('{{robots}}', page.robots || '')
+    .replaceAll('{{ogType}}', page.ogType || 'website')
+    .replaceAll('{{siteName}}', esc(site.name))
+    .replaceAll('{{jsonLd}}', jsonLd(page.jsonLd))
+    .replaceAll('{{nav}}', navHtml(site, page.navCurrent || ''))
+    .replaceAll('{{fnav}}', footerHtml(site))
+    .replaceAll('{{breadcrumb}}', page.breadcrumb || '')
+    .replaceAll('{{content}}', page.content)
+    .replaceAll('{{disclaimer}}', esc(site.disclaimer))
+    .replaceAll('{{year}}', '2026');
+}
+
+function prBlock(site) {
+  return `<p class="pr-notice">${esc(site.prLabel)}</p>`;
+}
+
+function consultCta(site) {
+  return `<aside class="cta"><p>ツール選定や業務フローの整理を相談する（<a href="${site.consultUrl}">Nexeed Lab</a>）</p><p class="note">試算は公式料金からの概算です。導入効果を保証するものではありません。</p></aside>`;
+}
+
+function sourceBlock(plan, affiliate) {
+  const link = officialHref(plan, affiliate);
+  const rel = link.sponsored ? 'sponsored noopener noreferrer' : 'noopener noreferrer';
+  const ad = link.sponsored ? ' <span class="muted">広告</span>' : '';
+  const stale = isStale(plan.checkedAt, new Date().toISOString().slice(0, 10))
+    ? '<p class="warn">情報が古い可能性があります（確認日から90日超）。</p>'
+    : '';
+  return `${stale}<p class="source-box">公式料金ページ（確認日: ${esc(plan.checkedAt)}）: <a href="${esc(link.href)}" rel="${rel}">${esc(plan.pricingUrl)}</a>${ad}</p>`;
+}
+
+function priceCell(plan) {
+  if (plan.model === 'quote') {
+    if (plan.publishedFloor) {
+      return `要見積もり（公式下限: ${formatYen(plan.publishedFloor.monthlyFrom)}〜）`;
+    }
+    return plan.quoteLabel || '要見積もり（公式非公開）';
+  }
+  const bits = [];
+  if (plan.base) {
+    if (plan.base.annualMonthlyEq != null) bits.push(`年払月あたり ${formatYen(plan.base.annualMonthlyEq)}`);
+    if (plan.base.annualTotal != null) bits.push(`年額 ${formatYen(plan.base.annualTotal)}`);
+    else if (plan.base.annualMonthlyEq != null) bits.push(`年額換算 ${formatYen(plan.base.annualMonthlyEq * 12)}（月あたり×12）`);
+    if (plan.base.monthly != null) bits.push(`月払 ${formatYen(plan.base.monthly)}`);
+  }
+  if (plan.perUser) {
+    if (plan.perUser.annualMonthlyEq != null) bits.push(`年払 ${formatYen(plan.perUser.annualMonthlyEq)}/人`);
+    if (plan.perUser.monthly != null) bits.push(`月払 ${formatYen(plan.perUser.monthly)}/人`);
+    if (plan.perUser.byFeatureCount) {
+      bits.push(
+        Object.entries(plan.perUser.byFeatureCount)
+          .map(([k, v]) => `${k}機能 ${formatYen(v)}/人`)
+          .join('、'),
+      );
+    }
+  }
+  if (plan.minimumMonthly != null) bits.push(`最低 ${formatYen(plan.minimumMonthly)}`);
+  return bits.join(' / ') || '公式記載を参照';
+}
+
+function comparisonTable(plans, affiliate) {
+  const rows = plans
+    .map((plan) => {
+      const mf = isMfSharedPlan(plan)
+        ? '<br><span class="note">共通プラン。同じ基本料金で会計・請求書・経費・勤怠などを利用できます。</span>'
+        : '';
+      const included =
+        plan.includedUsers == null ? '—' : plan.includedUsers === 0 ? '基本料金に含まない（0人）' : `${plan.includedUsers}人`;
+      const extra = plan.extraUser
+        ? `${plan.extraUser.monthly != null ? formatYen(plan.extraUser.monthly) : ''}${plan.extraUser.annualMonthlyEq != null ? ` / 年払 ${formatYen(plan.extraUser.annualMonthlyEq)}` : ''}`.trim() || '記載あり'
+        : '—';
+      const free = plan.freePlan ? 'あり' : '—';
+      return `<tr>
+        <td>${esc(plan.name)}${mf}</td>
+        <td>${esc(plan.plan)}</td>
+        <td>${esc(priceCell(plan))}</td>
+        <td>${esc(taxLabel(plan.tax))}</td>
+        <td>${esc(included)}</td>
+        <td>${esc(extra)}</td>
+        <td>${esc(free)}</td>
+        <td><a href="${esc(plan.pricingUrl)}" rel="noopener noreferrer">公式</a><br><span class="note">確認日: ${esc(plan.checkedAt)}</span></td>
+      </tr>`;
+    })
+    .join('');
+  return `<p class="scroll-hint">表は横にスクロールできます。</p><div class="table-wrap"><table>
+    <thead><tr><th>サービス</th><th>プラン</th><th>公式料金</th><th>税区分</th><th>含む人数</th><th>追加単価</th><th>無料プラン</th><th>出典</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>`;
+}
+
+function simulatorHtml(site, categoryId) {
+  const catChecks = site.categories
+    .map((c) => {
+      const checked = !categoryId || c.id === categoryId ? ' checked' : '';
+      const disabled = categoryId ? ' disabled' : '';
+      return `<label><input type="checkbox" name="category" value="${c.id}"${checked}${disabled}> ${esc(c.name)}</label>`;
+    })
+    .join('');
+  return `<section class="sim" id="simulator" data-pricing="/pricing-data.json"${categoryId ? ` data-category="${categoryId}"` : ''}>
+    <h2>人数×機能別 月額・年額シミュレーター</h2>
+    <div class="sim-grid">
+      <div>
+        <label for="audience">事業形態</label>
+        <select id="audience" name="audience">
+          <option value="corporate">法人</option>
+          <option value="sole_proprietor">個人事業主</option>
+        </select>
+      </div>
+      <div>
+        <label for="headcount">利用人数</label>
+        <input id="headcount" name="headcount" type="number" min="1" value="5">
+      </div>
+      <div>
+        <label for="cycle">支払サイクル</label>
+        <select id="cycle" name="cycle">
+          <option value="annual">年払い</option>
+          <option value="monthly">月払い</option>
+        </select>
+      </div>
+    </div>
+    <fieldset>
+      <legend>分野</legend>
+      <div class="checks">${catChecks}</div>
+    </fieldset>
+    <fieldset>
+      <legend>必須機能（公式記載の文言で絞り込み）</legend>
+      <div class="checks">
+        <label><input type="checkbox" name="feature" value="経費精算"> 経費精算</label>
+        <label><input type="checkbox" name="feature" value="請求書"> 請求書発行</label>
+        <label><input type="checkbox" name="feature" value="電話サポート"> 電話サポート</label>
+        <label><input type="checkbox" name="feature" value="シフト管理"> シフト管理</label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>ジョブカン勤怠管理の機能数</legend>
+      <div class="checks">
+        <label><input type="checkbox" name="jobcan" value="出勤管理" checked> 出勤管理</label>
+        <label><input type="checkbox" name="jobcan" value="シフト管理"> シフト管理</label>
+        <label><input type="checkbox" name="jobcan" value="休暇・申請管理"> 休暇・申請管理</label>
+        <label><input type="checkbox" name="jobcan" value="工数管理"> 工数管理</label>
+      </div>
+    </fieldset>
+    <div class="sim-result" data-sim-out></div>
+  </section>
+  <script src="/engine.js"></script>
+  <script src="/simulator.js"></script>`;
+}
+
+function plansForCategory(data, categoryId) {
+  return data.plans.filter((p) => planCategories(p).includes(categoryId));
+}
+
+function build() {
+  const site = readJson(path.join(ROOT, 'content/site.json'));
+  const data = readJson(path.join(ROOT, 'data/pricing-data.json'));
+  const affiliate = readJson(path.join(ROOT, 'data/affiliate-links.json'));
+  site.origin = site.origin || ORIGIN_FALLBACK;
+  assertPricing(data);
+
+  fs.rmSync(DIST, { recursive: true, force: true });
+  fs.mkdirSync(DIST, { recursive: true });
+  copyDir(path.join(ROOT, 'public'), DIST);
+  writeFile(path.join(DIST, 'pricing-data.json'), JSON.stringify(data));
+  writeFile(path.join(DIST, 'engine.js'), engineBrowserSource());
+
+  const urls = [];
+
+  const homeJson = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'WebPage', name: site.name, url: `${site.origin}/`, description: site.description },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [{ '@type': 'ListItem', position: 1, name: 'ホーム', item: `${site.origin}/` }],
+      },
+    ],
+  };
+  const homeContent = `
+    <h1>${esc(site.tagline)}</h1>
+    <p class="lead">${esc(site.description)}</p>
+    ${prBlock(site)}
+    <p class="disclaimer">${esc(site.disclaimer)}</p>
+    <div class="cards">
+      ${site.categories
+        .map(
+          (c) => `<article class="card"><h3><a href="/${c.slug}/">${esc(c.name)}</a></h3><p>${esc(c.description)}</p></article>`,
+        )
+        .join('')}
+    </div>
+    ${simulatorHtml(site, '')}
+    ${consultCta(site)}
+  `;
+  writeFile(
+    path.join(DIST, 'index.html'),
+    layout(site, {
+      path: '/',
+      title: `${site.name}｜${site.tagline}`,
+      description: site.description,
+      content: homeContent,
+      jsonLd: homeJson,
+    }),
+  );
+  urls.push('/');
+
+  for (const cat of site.categories) {
+    const leadPath = path.join(ROOT, 'content/categories', `${cat.slug}.md`);
+    const lead = fs.existsSync(leadPath) ? marked.parse(fs.readFileSync(leadPath, 'utf8')) : '';
+    const plans = plansForCategory(data, cat.id);
+    const sources = [...new Map(plans.map((p) => [p.pricingUrl, p])).values()]
+      .map((p) => sourceBlock(p, affiliate))
+      .join('');
+    const content = `
+      <h1>${esc(cat.name)}の公式料金比較</h1>
+      ${prBlock(site)}
+      <div class="lead">${lead}</div>
+      <p class="disclaimer">${esc(site.disclaimer)}</p>
+      <h2>公式料金の比較表</h2>
+      ${comparisonTable(plans, affiliate)}
+      ${simulatorHtml(site, cat.id)}
+      <h2>公式出典</h2>
+      ${sources}
+      ${consultCta(site)}
+    `;
+    const pagePath = `/${cat.slug}/`;
+    writeFile(
+      path.join(DIST, cat.slug, 'index.html'),
+      layout(site, {
+        path: pagePath,
+        title: cat.title,
+        description: cat.description,
+        navCurrent: cat.slug,
+        breadcrumb: crumbs([
+          { path: '/', label: 'ホーム' },
+          { path: pagePath, label: cat.name },
+        ]),
+        content,
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@graph': [
+            { '@type': 'WebPage', name: cat.title, url: `${site.origin}${pagePath}`, description: cat.description },
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'ホーム', item: `${site.origin}/` },
+                { '@type': 'ListItem', position: 2, name: cat.name, item: `${site.origin}${pagePath}` },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    urls.push(pagePath);
+  }
+
+  const services = data.services || [];
+  writeFile(
+    path.join(DIST, 'tools', 'index.html'),
+    layout(site, {
+      path: '/tools/',
+      title: `ツール一覧｜${site.name}`,
+      description: '掲載している業務ツールの公式料金ページ一覧です。',
+      breadcrumb: crumbs([
+        { path: '/', label: 'ホーム' },
+        { path: '/tools/', label: 'ツール一覧' },
+      ]),
+      content: `<h1>ツール一覧</h1>${prBlock(site)}<ul>${services
+        .map((s) => `<li><a href="/tools/${s.serviceId}/">${esc(s.name)}</a></li>`)
+        .join('')}</ul>`,
+      jsonLd: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'ツール一覧', url: `${site.origin}/tools/` },
+    }),
+  );
+  urls.push('/tools/');
+
+  for (const svc of services) {
+    const plans = data.plans.filter((p) => p.serviceId === svc.serviceId);
+    const cat = site.categories.find((c) => c.id === svc.category);
+    const content = `
+      <h1>${esc(svc.name)}の公式料金</h1>
+      ${prBlock(site)}
+      <p class="disclaimer">${esc(site.disclaimer)}</p>
+      ${comparisonTable(plans, affiliate)}
+      ${plans.map((p) => sourceBlock(p, affiliate)).join('')}
+      ${plans
+        .map((p) => {
+          const sample = calculatePlan(p, { headcount: 5, cycle: 'annual', categories: planCategories(p) });
+          return `<p>${esc(p.plan)}（5人・年払いの試算）: ${esc(sample.displayMonthly)} / ${esc(sample.displayAnnual)}</p>`;
+        })
+        .join('')}
+      ${consultCta(site)}
+    `;
+    const pagePath = `/tools/${svc.serviceId}/`;
+    writeFile(
+      path.join(DIST, 'tools', svc.serviceId, 'index.html'),
+      layout(site, {
+        path: pagePath,
+        title: `${svc.name}の公式料金｜${site.name}`,
+        description: `${svc.name}の公式料金を確認日つきで掲載します。`,
+        breadcrumb: crumbs([
+          { path: '/', label: 'ホーム' },
+          { path: cat ? `/${cat.slug}/` : '/', label: cat ? cat.name : '分野' },
+          { path: pagePath, label: svc.name },
+        ]),
+        content,
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: svc.name,
+          url: `${site.origin}${pagePath}`,
+        },
+      }),
+    );
+    urls.push(pagePath);
+  }
+
+  for (const slug of ['about', 'privacy']) {
+    const raw = fs.readFileSync(path.join(ROOT, 'content/pages', `${slug}.md`), 'utf8');
+    const { data: fm, body } = parseFrontMatter(raw);
+    const pagePath = `/${slug}/`;
+    writeFile(
+      path.join(DIST, slug, 'index.html'),
+      layout(site, {
+        path: pagePath,
+        title: `${fm.title}｜${site.name}`,
+        description: fm.description,
+        breadcrumb: crumbs([
+          { path: '/', label: 'ホーム' },
+          { path: pagePath, label: fm.title },
+        ]),
+        content: `<article class="post"><h1>${esc(fm.title)}</h1>${prBlock(site)}${marked.parse(body)}</article>`,
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: fm.title,
+          url: `${site.origin}${pagePath}`,
+        },
+      }),
+    );
+    urls.push(pagePath);
+  }
+
+  const sitemapBody = `
+    <h1>サイトマップ</h1>
+    <ul>
+      <li><a href="/">トップ</a></li>
+      ${site.categories.map((c) => `<li><a href="/${c.slug}/">${esc(c.name)}</a></li>`).join('')}
+      <li><a href="/tools/">ツール一覧</a></li>
+      ${services.map((s) => `<li><a href="/tools/${s.serviceId}/">${esc(s.name)}</a></li>`).join('')}
+      <li><a href="/about/">運営者情報</a></li>
+      <li><a href="/privacy/">プライバシーポリシー</a></li>
+    </ul>
+  `;
+  writeFile(
+    path.join(DIST, 'sitemap', 'index.html'),
+    layout(site, {
+      path: '/sitemap/',
+      title: `サイトマップ｜${site.name}`,
+      description: '業務ツール見積もり帳のページ一覧です。',
+      breadcrumb: crumbs([
+        { path: '/', label: 'ホーム' },
+        { path: '/sitemap/', label: 'サイトマップ' },
+      ]),
+      content: sitemapBody,
+      jsonLd: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'サイトマップ', url: `${site.origin}/sitemap/` },
+    }),
+  );
+  urls.push('/sitemap/');
+
+  writeFile(
+    path.join(DIST, '404.html'),
+    layout(site, {
+      path: '/404.html',
+      title: `ページが見つかりません｜${site.name}`,
+      description: '指定されたページは見つかりませんでした。',
+      robots: '<meta name="robots" content="noindex">',
+      content: '<h1>ページが見つかりません</h1><p><a href="/">トップへ戻る</a></p>',
+      jsonLd: { '@context': 'https://schema.org', '@type': 'WebPage', name: '404' },
+    }),
+  );
+
+  const sitemapXml =
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+    urls.map((u) => `  <url><loc>${site.origin}${u === '/' ? '/' : u}</loc></url>`).join('\n') +
+    `\n</urlset>\n`;
+  writeFile(path.join(DIST, 'sitemap.xml'), sitemapXml);
+  writeFile(path.join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${site.origin}/sitemap.xml\n`);
+
+  console.log(`built ${urls.length} pages into dist/`);
+}
+
+build();
