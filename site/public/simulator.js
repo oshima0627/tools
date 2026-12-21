@@ -56,11 +56,56 @@
   function syncHeadcount(value, source) {
     const n = clampHeadcount(value);
     if (els.headcount && source !== 'number') els.headcount.value = String(n);
-    if (els.range) els.range.value = String(Math.min(50, n));
+    if (els.range) {
+      const capped = Math.min(50, n);
+      els.range.value = String(capped);
+      const min = Number(els.range.min) || 1;
+      const max = Number(els.range.max) || 50;
+      const pct = ((capped - min) / (max - min)) * 100;
+      els.range.style.setProperty('--pct', pct + '%');
+    }
     els.quick.forEach((btn) => {
       btn.setAttribute('aria-pressed', Number(btn.getAttribute('data-headcount')) === n ? 'true' : 'false');
     });
     return n;
+  }
+
+  function bindAccordion() {
+    const details = root.querySelector('details.sim-more');
+    if (!details) return;
+    const summary = details.querySelector('summary');
+    const panel = details.querySelector('.acc-panel');
+    const inner = panel && panel.querySelector('.acc-inner');
+    if (!summary || !panel || !inner) return;
+    summary.setAttribute('aria-expanded', details.open ? 'true' : 'false');
+    summary.addEventListener('click', (event) => {
+      event.preventDefault();
+      if (details.open) {
+        panel.style.height = inner.offsetHeight + 'px';
+        panel.getBoundingClientRect();
+        panel.style.height = '0px';
+        const done = (e) => {
+          if (e.propertyName !== 'height') return;
+          details.open = false;
+          panel.style.height = '';
+          panel.removeEventListener('transitionend', done);
+          summary.setAttribute('aria-expanded', 'false');
+        };
+        panel.addEventListener('transitionend', done);
+        return;
+      }
+      details.open = true;
+      panel.style.height = '0px';
+      panel.getBoundingClientRect();
+      panel.style.height = inner.offsetHeight + 'px';
+      const done = (e) => {
+        if (e.propertyName !== 'height') return;
+        panel.style.height = 'auto';
+        panel.removeEventListener('transitionend', done);
+      };
+      panel.addEventListener('transitionend', done);
+      summary.setAttribute('aria-expanded', 'true');
+    });
   }
 
   function attendanceOn(categories) {
@@ -156,11 +201,6 @@
     return sim.categories.map((cat) => (picks[cat] ? byPlan(data, picks[cat]) : null)).filter(Boolean);
   }
 
-  function mixedTax(lines) {
-    const taxes = [...new Set(lines.filter((line) => line.status === 'priced').map((line) => line.tax))];
-    return taxes.length > 1;
-  }
-
   function updateSticky(combined, hasPicks) {
     if (!els.stickyAmount) return;
     if (!hasPicks) {
@@ -171,7 +211,8 @@
       els.stickyAmount.textContent = '合計を確定できません';
       return;
     }
-    els.stickyAmount.textContent = yenHero(combined.monthly) + ' /月';
+    const taxMark = combined.hasUnstatedTax ? '' : '（税込）';
+    els.stickyAmount.textContent = yenHero(combined.monthly) + taxMark + ' /月';
   }
 
   function updateTotals(input, combined, chosen) {
@@ -184,8 +225,10 @@
       els.totalEmpty.hidden = true;
       els.totalMonthly.hidden = false;
       els.totalAnnual.hidden = false;
-      els.totalMonthly.innerHTML = esc(yenHero(combined.monthly)) + '<span>/月</span>';
-      els.totalAnnual.textContent = '年額 ' + Engine.formatYen(combined.annual) + '（' + cycleLabel(input.cycle) + 'の場合）';
+      const taxMark = combined.hasUnstatedTax ? '' : '（税込）';
+      els.totalMonthly.innerHTML = esc(yenHero(combined.monthly)) + '<span>/月' + taxMark + '</span>';
+      els.totalAnnual.textContent =
+        '年額 ' + Engine.formatYen(combined.annual) + taxMark + '（' + cycleLabel(input.cycle) + 'の場合）';
     } else {
       els.totalEmpty.hidden = false;
       els.totalEmpty.textContent = '選んだプランに要見積もり等が含まれるため、合計金額は出していません。';
@@ -239,16 +282,13 @@
       }
       lines.push('');
       if (combined.complete && combined.monthly != null) {
-        lines.push('月額合計: ' + Engine.formatYen(combined.monthly));
-        lines.push('年額: ' + Engine.formatYen(combined.annual));
+        lines.push('月額合計: ' + (combined.displayMonthly || Engine.formatYen(combined.monthly)));
+        lines.push('年額: ' + (combined.displayAnnual || Engine.formatYen(combined.annual)));
       } else {
         lines.push('月額合計: 要見積もり等を含むため確定していません');
       }
       if (combined.notes && combined.notes.length) {
         lines.push(combined.notes.join(' '));
-      }
-      if (mixedTax(combined.lines)) {
-        lines.push('税区分が異なる金額を含むため、合計は税区分を揃えていません。');
       }
     }
     lines.push('');
@@ -372,9 +412,6 @@
 
     let extra = '';
     if (combined.notes && combined.notes.length) extra += '<p class="note">' + esc(combined.notes.join(' ')) + '</p>';
-    if (chosen.length && mixedTax(combined.lines)) {
-      extra += '<p class="note">税区分が異なる金額を含むため、合計は税区分を揃えていません。税込の公式値は税抜へ換算していません。</p>';
-    }
     let noteBox = root.querySelector('[data-total-notes]');
     if (!noteBox) {
       noteBox = document.createElement('div');
@@ -480,6 +517,7 @@
     if (pick) applyPick(pick);
   });
 
+  bindAccordion();
   if (els.copyBtn) els.copyBtn.addEventListener('click', copyEstimate);
 
   if (els.stickyJump) {
