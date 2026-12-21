@@ -92,13 +92,14 @@ function navHtml(site, current) {
   const cats = site.categories
     .map((c) => `<a href="/${c.slug}/"${current === c.slug ? ' aria-current="page"' : ''}>${esc(c.name)}</a>`)
     .join('');
-  return cats;
+  const toolsCurrent = current === 'tools' ? ' aria-current="page"' : '';
+  return `${cats}<a href="/tools/"${toolsCurrent}>ツール一覧</a>`;
 }
 
 function footerHtml(site) {
   const cats = site.categories.map((c) => `<a href="/${c.slug}/">${esc(c.name)}</a>`).join('');
   const pages = site.nav.map((n) => `<a href="${n.path}">${esc(n.label)}</a>`).join('');
-  return cats + pages;
+  return `${cats}<a href="/tools/">ツール一覧</a>${pages}`;
 }
 
 function crumbs(items) {
@@ -159,12 +160,20 @@ function layout(site, page) {
     .replaceAll('{{year}}', '2026');
 }
 
-function prBlock(site) {
-  return `<p class="pr-notice">${esc(site.prLabel)}</p>`;
+function noticesHtml(site) {
+  return `<div class="meta-notes">
+    <p class="pr-notice">${esc(site.prLabel)}</p>
+    <p class="disclaimer">料金確認日: ${esc(site.checkedAt)}。${esc(site.disclaimer)}</p>
+  </div>`;
 }
 
 function consultCta(site) {
-  return `<aside class="cta"><p>ツール選定や業務フローの整理を相談する（<a href="${site.consultUrl}">Nexeed Lab</a>）</p><p class="note">試算は公式料金からの概算です。導入効果を保証するものではありません。</p></aside>`;
+  return `<aside class="cta consult-card">
+    <h2>導入前の整理を相談する</h2>
+    <p>ツール選定や業務フローの整理は Nexeed Lab で相談できます。</p>
+    <p class="note">試算は公式料金からの概算です。導入効果を保証するものではありません。</p>
+    <p><a class="btn" href="${site.consultUrl}">Nexeed Lab を見る</a></p>
+  </aside>`;
 }
 
 function sourceBlock(plan, affiliate) {
@@ -203,34 +212,70 @@ function priceCell(plan) {
   return bits.join(' / ') || '公式記載を参照';
 }
 
+function priceCellHtml(plan) {
+  return esc(priceCell(plan)).replaceAll(' / ', '<br>');
+}
+
+function planMeta(plan) {
+  const mf = isMfSharedPlan(plan)
+    ? '<br><span class="note">共通プラン。同じ基本料金で会計・請求書・経費・勤怠などを利用できます。</span>'
+    : '';
+  const included =
+    plan.includedUsers == null ? '—' : plan.includedUsers === 0 ? '基本料金に含まない（0人）' : `${plan.includedUsers}人`;
+      const extra = plan.extraUser
+    ? [
+        plan.extraUser.monthly != null ? formatYen(plan.extraUser.monthly) : '',
+        plan.extraUser.annualMonthlyEq != null ? `年払 ${formatYen(plan.extraUser.annualMonthlyEq)}` : '',
+      ]
+        .filter(Boolean)
+        .join(' / ') || '記載あり'
+    : '—';
+  const free = plan.freePlan ? 'あり' : '—';
+  return { mf, included, extra, free };
+}
+
+function comparisonCards(plans, affiliate) {
+  return `<div class="compare-cards">${plans
+    .map((plan) => {
+      const meta = planMeta(plan);
+      return `<article class="compare-card">
+        <h3>${esc(plan.name)}</h3>
+        <p class="compare-plan">${esc(plan.plan)}</p>
+        ${meta.mf ? `<p>${meta.mf.replace('<br>', '')}</p>` : ''}
+        <dl>
+          <div><dt>公式料金</dt><dd>${priceCellHtml(plan)}</dd></div>
+          <div><dt>税区分</dt><dd>${esc(taxLabel(plan.tax))}</dd></div>
+          <div><dt>含む人数</dt><dd>${esc(meta.included)}</dd></div>
+          <div><dt>追加単価</dt><dd>${esc(meta.extra)}</dd></div>
+          <div><dt>無料プラン</dt><dd>${esc(meta.free)}</dd></div>
+        </dl>
+        <div class="compare-source">${tableSourceCellHtml(plan, affiliate, esc)}</div>
+      </article>`;
+    })
+    .join('')}</div>`;
+}
+
 function comparisonTable(plans, affiliate) {
   const rows = plans
     .map((plan) => {
-      const mf = isMfSharedPlan(plan)
-        ? '<br><span class="note">共通プラン。同じ基本料金で会計・請求書・経費・勤怠などを利用できます。</span>'
-        : '';
-      const included =
-        plan.includedUsers == null ? '—' : plan.includedUsers === 0 ? '基本料金に含まない（0人）' : `${plan.includedUsers}人`;
-      const extra = plan.extraUser
-        ? `${plan.extraUser.monthly != null ? formatYen(plan.extraUser.monthly) : ''}${plan.extraUser.annualMonthlyEq != null ? ` / 年払 ${formatYen(plan.extraUser.annualMonthlyEq)}` : ''}`.trim() || '記載あり'
-        : '—';
-      const free = plan.freePlan ? 'あり' : '—';
+      const meta = planMeta(plan);
       return `<tr>
-        <td>${esc(plan.name)}${mf}</td>
+        <td>${esc(plan.name)}${meta.mf}</td>
         <td>${esc(plan.plan)}</td>
-        <td>${esc(priceCell(plan))}</td>
+        <td>${priceCellHtml(plan)}</td>
         <td>${esc(taxLabel(plan.tax))}</td>
-        <td>${esc(included)}</td>
-        <td>${esc(extra)}</td>
-        <td>${esc(free)}</td>
+        <td>${esc(meta.included)}</td>
+        <td>${esc(meta.extra)}</td>
+        <td>${esc(meta.free)}</td>
         <td>${tableSourceCellHtml(plan, affiliate, esc)}</td>
       </tr>`;
     })
     .join('');
-  return `<p class="scroll-hint">表は横にスクロールできます。</p><div class="table-wrap"><table>
+  return `<div class="table-wrap"><table>
     <thead><tr><th>サービス</th><th>プラン</th><th>公式料金</th><th>税区分</th><th>含む人数</th><th>追加単価</th><th>無料プラン</th><th>出典</th></tr></thead>
     <tbody>${rows}</tbody>
-  </table></div>`;
+  </table></div>
+  ${comparisonCards(plans, affiliate)}`;
 }
 
 function simulatorHtml(site, categoryId) {
@@ -238,61 +283,104 @@ function simulatorHtml(site, categoryId) {
     .map((c) => {
       const checked = !categoryId || c.id === categoryId ? ' checked' : '';
       const disabled = categoryId ? ' disabled' : '';
-      return `<label><input type="checkbox" name="category" value="${c.id}"${checked}${disabled}> ${esc(c.name)}</label>`;
+      return `<label class="chip"><input type="checkbox" name="category" value="${c.id}"${checked}${disabled}> ${esc(c.name)}</label>`;
     })
     .join('');
+  const showJobcan = !categoryId || categoryId === 'attendance';
   return `<section class="sim" id="simulator" data-pricing="/pricing-data.json" data-affiliate="/affiliate-links.json"${categoryId ? ` data-category="${categoryId}"` : ''}>
-    <h2>人数×機能別 月額・年額シミュレーター</h2>
-    <div class="sim-grid">
-      <div>
-        <label for="audience">事業形態</label>
-        <select id="audience" name="audience">
-          <option value="corporate">法人</option>
-          <option value="sole_proprietor">個人事業主</option>
-        </select>
+    <div class="sim-panel">
+      <h2>人数×機能別 月額・年額シミュレーター</h2>
+      <p class="sim-lead">条件を変えると、公式料金に基づく候補がすぐに更新されます。合計は選んだプランだけを足します。</p>
+      <div class="sim-controls">
+        <fieldset class="seg">
+          <legend>事業形態</legend>
+          <div class="seg-toggle">
+            <label><input type="radio" name="audience" value="corporate" checked> 法人</label>
+            <label><input type="radio" name="audience" value="sole_proprietor"> 個人事業主</label>
+          </div>
+        </fieldset>
+        <fieldset class="seg">
+          <legend>支払サイクル</legend>
+          <div class="seg-toggle">
+            <label><input type="radio" name="cycle" value="annual" checked> 年払い</label>
+            <label><input type="radio" name="cycle" value="monthly"> 月払い</label>
+          </div>
+        </fieldset>
+        <div class="headcount-block">
+          <div class="headcount-top">
+            <label class="field-label" for="headcount">利用人数</label>
+            <div class="headcount-inputs">
+              <input id="headcount" name="headcount" type="number" min="1" value="5" inputmode="numeric">
+              <span>人</span>
+            </div>
+          </div>
+          <input id="headcount-range" type="range" min="1" max="50" value="5" aria-label="利用人数スライダー">
+          <div class="quick-heads" role="group" aria-label="よく使う人数">
+            <button type="button" data-headcount="1">1人</button>
+            <button type="button" data-headcount="5" aria-pressed="true">5人</button>
+            <button type="button" data-headcount="10">10人</button>
+            <button type="button" data-headcount="30">30人</button>
+            <button type="button" data-headcount="50">50人</button>
+          </div>
+        </div>
       </div>
-      <div>
-        <label for="headcount">利用人数</label>
-        <input id="headcount" name="headcount" type="number" min="1" value="5">
-      </div>
-      <div>
-        <label for="cycle">支払サイクル</label>
-        <select id="cycle" name="cycle">
-          <option value="annual">年払い</option>
-          <option value="monthly">月払い</option>
-        </select>
-      </div>
+      <fieldset class="cat-field">
+        <legend>分野</legend>
+        <div class="chip-row">${catChecks}</div>
+      </fieldset>
+      <details class="sim-more">
+        <summary>必須機能で絞り込み</summary>
+        <div class="checks">
+          <label><input type="checkbox" name="feature" value="経費精算"> 経費精算</label>
+          <label><input type="checkbox" name="feature" value="請求書"> 請求書発行</label>
+          <label><input type="checkbox" name="feature" value="電話サポート"> 電話サポート</label>
+          <label><input type="checkbox" name="feature" value="シフト管理"> シフト管理</label>
+        </div>
+      </details>
+      <details class="sim-more" data-jobcan-panel${showJobcan ? '' : ' hidden'}>
+        <summary>ジョブカン勤怠管理の機能数</summary>
+        <div class="checks">
+          <label><input type="checkbox" name="jobcan" value="出勤管理" checked> 出勤管理</label>
+          <label><input type="checkbox" name="jobcan" value="シフト管理"> シフト管理</label>
+          <label><input type="checkbox" name="jobcan" value="休暇・申請管理"> 休暇・申請管理</label>
+          <label><input type="checkbox" name="jobcan" value="工数管理"> 工数管理</label>
+        </div>
+      </details>
     </div>
-    <fieldset>
-      <legend>分野</legend>
-      <div class="checks">${catChecks}</div>
-    </fieldset>
-    <fieldset>
-      <legend>必須機能（公式記載の文言で絞り込み）</legend>
-      <div class="checks">
-        <label><input type="checkbox" name="feature" value="経費精算"> 経費精算</label>
-        <label><input type="checkbox" name="feature" value="請求書"> 請求書発行</label>
-        <label><input type="checkbox" name="feature" value="電話サポート"> 電話サポート</label>
-        <label><input type="checkbox" name="feature" value="シフト管理"> シフト管理</label>
+    <div class="sim-result-card" id="sim-result">
+      <div class="total-block" id="sim-total">
+        <p class="total-label">月額合計</p>
+        <p class="total-empty" data-total-empty>各分野からプランを選ぶと、月額合計を表示します。最安値の自動合計は出していません。</p>
+        <p class="total-monthly" data-total-monthly hidden></p>
+        <p class="total-annual" data-total-annual hidden></p>
       </div>
-    </fieldset>
-    <fieldset>
-      <legend>ジョブカン勤怠管理の機能数</legend>
-      <div class="checks">
-        <label><input type="checkbox" name="jobcan" value="出勤管理" checked> 出勤管理</label>
-        <label><input type="checkbox" name="jobcan" value="シフト管理"> シフト管理</label>
-        <label><input type="checkbox" name="jobcan" value="休暇・申請管理"> 休暇・申請管理</label>
-        <label><input type="checkbox" name="jobcan" value="工数管理"> 工数管理</label>
+      <ul class="breakdown" data-breakdown hidden></ul>
+      <div class="result-actions">
+        <button type="button" class="copy-btn" data-copy-estimate>見積もり内訳をコピー</button>
       </div>
-    </fieldset>
-    <div class="sim-result" data-sim-out></div>
+      <div class="sim-result" data-sim-out></div>
+    </div>
   </section>
+  <div class="sticky-total" data-sticky-total>
+    <button type="button" data-sticky-jump>
+      <span>月額合計</span>
+      <strong data-sticky-amount>プラン未選択</strong>
+    </button>
+  </div>
   <script src="/engine.js"></script>
   <script src="/simulator.js"></script>`;
 }
 
 function plansForCategory(data, categoryId) {
   return data.plans.filter((p) => planCategories(p).includes(categoryId));
+}
+
+function categoryCards(site) {
+  return `<div class="cards">
+    ${site.categories
+      .map((c) => `<article class="card"><h3><a href="/${c.slug}/">${esc(c.name)}</a></h3><p>${esc(c.description)}</p></article>`)
+      .join('')}
+  </div>`;
 }
 
 function build() {
@@ -329,18 +417,14 @@ function build() {
     },
   ]);
   const homeContent = `
-    <h1>${esc(site.tagline)}</h1>
-    <p class="lead">${esc(site.description)}</p>
-    ${prBlock(site)}
-    <p class="disclaimer">${esc(site.disclaimer)}</p>
-    <div class="cards">
-      ${site.categories
-        .map(
-          (c) => `<article class="card"><h3><a href="/${c.slug}/">${esc(c.name)}</a></h3><p>${esc(c.description)}</p></article>`,
-        )
-        .join('')}
+    <div class="hero">
+      <h1>業務ツールの見積もり</h1>
+      <p class="lead">${esc(site.tagline)}</p>
     </div>
+    ${noticesHtml(site)}
     ${simulatorHtml(site, '')}
+    <h2>4分野の公式料金</h2>
+    ${categoryCards(site)}
     ${consultCta(site)}
   `;
   writeFile(
@@ -364,9 +448,8 @@ function build() {
       .join('');
     const content = `
       <h1>${esc(cat.name)}の公式料金比較</h1>
-      ${prBlock(site)}
+      ${noticesHtml(site)}
       <div class="lead">${lead}</div>
-      <p class="disclaimer">${esc(site.disclaimer)}</p>
       <h2>公式料金の比較表</h2>
       ${comparisonTable(plans, affiliate)}
       ${simulatorHtml(site, cat.id)}
@@ -409,12 +492,13 @@ function build() {
       path: '/tools/',
       title: `ツール一覧｜${site.name}`,
       description: '掲載している業務ツールの公式料金ページ一覧です。',
+      navCurrent: 'tools',
       breadcrumb: crumbs([
         { path: '/', label: 'ホーム' },
         { path: '/tools/', label: 'ツール一覧' },
       ]),
-      content: `<h1>ツール一覧</h1>${prBlock(site)}<ul>${services
-        .map((s) => `<li><a href="/tools/${s.serviceId}/">${esc(s.name)}</a></li>`)
+      content: `<h1>ツール一覧</h1>${noticesHtml(site)}<ul class="tool-list">${services
+        .map((s) => `<li class="tool-card"><h3><a href="/tools/${s.serviceId}/">${esc(s.name)}</a></h3></li>`)
         .join('')}</ul>`,
       jsonLd: siteGraph(site, [
         { '@type': 'WebPage', name: 'ツール一覧', url: `${site.origin}/tools/` },
@@ -435,16 +519,18 @@ function build() {
     const cat = site.categories.find((c) => c.id === svc.category);
     const content = `
       <h1>${esc(svc.name)}の公式料金</h1>
-      ${prBlock(site)}
-      <p class="disclaimer">${esc(site.disclaimer)}</p>
+      ${noticesHtml(site)}
       ${comparisonTable(plans, affiliate)}
       ${plans.map((p) => sourceBlock(p, affiliate)).join('')}
+      <h2>5人・年払いの試算</h2>
+      <ul class="sample-lines">
       ${plans
         .map((p) => {
           const sample = calculatePlan(p, { headcount: 5, cycle: 'annual', categories: planCategories(p) });
-          return `<p>${esc(p.plan)}（5人・年払いの試算）: ${esc(sample.displayMonthly)} / ${esc(sample.displayAnnual)}</p>`;
+          return `<li>${esc(p.plan)}: ${esc(sample.displayMonthly)} / ${esc(sample.displayAnnual)}</li>`;
         })
         .join('')}
+      </ul>
       ${consultCta(site)}
     `;
     const pagePath = `/tools/${svc.serviceId}/`;
@@ -494,7 +580,7 @@ function build() {
           { path: '/', label: 'ホーム' },
           { path: pagePath, label: fm.title },
         ]),
-        content: `<article class="post"><h1>${esc(fm.title)}</h1>${prBlock(site)}${marked.parse(body)}</article>`,
+        content: `<article class="post"><h1>${esc(fm.title)}</h1>${noticesHtml(site)}${marked.parse(body)}</article>`,
         jsonLd: siteGraph(site, [
           {
             '@type': 'WebPage',
