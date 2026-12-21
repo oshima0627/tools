@@ -40,7 +40,7 @@ test('category pages cite official sources, tax labels, PR, JSON-LD, and Nexeed 
   const html = fs.readFileSync(path.join(dist, 'attendance/index.html'), 'utf8');
   assert.match(html, /公式料金ページ（確認日: 2026-12-20）|確認日: 2026-12-20/);
   assert.match(html, /税込/);
-  assert.match(html, /税区分記載なし（公式ページ準拠）/);
+  assert.match(html, /公式ページに税区分記載なし/);
   assert.match(html, /広告・PR/);
   assert.match(html, /BreadcrumbList/);
   assert.match(html, /WebPage/);
@@ -51,7 +51,8 @@ test('category pages cite official sources, tax labels, PR, JSON-LD, and Nexeed 
 test('invoice page shows quote-only labels without fabricated amounts', () => {
   const html = fs.readFileSync(path.join(dist, 'invoice-expense/index.html'), 'utf8');
   assert.match(html, /要見積もり（公式非公開）/);
-  assert.match(html, /要見積もり（公式下限: 30,000円〜）/);
+  assert.match(html, /要見積もり（公式下限: 33,000円〜・税込）/);
+  assert.match(html, /公式税抜: 30,000円/);
   assert.doesNotMatch(html, /業界最安|絶対おすすめ/);
 });
 
@@ -59,8 +60,28 @@ test('home page has the live simulator', () => {
   const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
   assert.match(html, /人数×機能別 月額・年額シミュレーター/);
   assert.match(html, /id="simulator"/);
-  assert.match(html, /engine.js/);
+  assert.match(html, /engine\.js\?v=[0-9a-f]{8}/);
+  assert.match(html, /simulator\.js\?v=[0-9a-f]{8}/);
+  assert.match(html, /styles\.css\?v=[0-9a-f]{8}/);
   assert.match(html, /data-affiliate="\/affiliate-links.json"/);
+  assert.match(html, /PR・広告を含む場合があります/);
+  assert.match(html, /税込表示（概算）/);
+  assert.match(html, /class="legal-notes"/);
+  assert.match(html, /このページには広告・PRを含む場合があります/);
+});
+
+test('税抜は税込換算し、税込と税区分記載なしは公式金額のまま出す', () => {
+  const freee = fs.readFileSync(path.join(dist, 'tools/freee-accounting-corp/index.html'), 'utf8');
+  assert.match(freee, /3,278円（税込）/);
+  assert.match(freee, /公式税抜: 年払月あたり 2,980円/);
+  assert.match(freee, /6,688円（税込）/);
+  const slack = fs.readFileSync(path.join(dist, 'tools/slack/index.html'), 'utf8');
+  assert.match(slack, /4,625円（公式ページに税区分記載なし）/);
+  assert.doesNotMatch(slack, /5,088円/);
+  const smaregi = fs.readFileSync(path.join(dist, 'tools/smaregi-timecard/index.html'), 'utf8');
+  assert.match(smaregi, /2,420円（税込）/);
+  assert.doesNotMatch(smaregi, /2,662円/);
+  assert.match(smaregi, /二重に消費税は加えていません/);
 });
 
 test('all generated HTML includes OGP image tags and sitewide JSON-LD', () => {

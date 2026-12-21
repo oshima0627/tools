@@ -1,14 +1,18 @@
 /**
  * 公式料金データから月額・年額を計算する。
- * キャンペーン価格は使わない。税込の公式値は税抜へ換算しない。
+ * キャンペーン価格は使わない。料金JSONの金額は改変しない。
+ * 表示は税込。公式が税抜の値だけ消費税10%を加える。
+ * 公式が税込の値は二重に加えない。税区分の記載がない値は加算しない。
  */
 
 export const TAX_LABELS = {
-  excluded: '税抜',
+  excluded: '税込（公式税抜から10%換算）',
   included: '税込',
-  not_stated: '税区分記載なし（公式ページ準拠）',
-  unknown: '税区分記載なし（公式ページ準拠）',
+  not_stated: '公式ページに税区分記載なし',
+  unknown: '公式ページに税区分記載なし',
 };
+
+export const CONSUMPTION_TAX_RATE = 0.1;
 
 export const CATEGORY_SLUGS = {
   accounting: 'accounting',
@@ -37,6 +41,120 @@ export function taxLabel(tax) {
 export function formatYen(n) {
   if (n == null || Number.isNaN(n)) return '—';
   return `${Math.round(n).toLocaleString('ja-JP')}円`;
+}
+
+export function isTaxUnstated(tax) {
+  return tax !== 'excluded' && tax !== 'included';
+}
+
+/** 公式金額を表示用の税込基準へ移す。税込・税区分記載なしはそのまま。 */
+export function applyDisplayTax(amount, tax) {
+  if (amount == null || Number.isNaN(Number(amount))) return amount;
+  if (tax !== 'excluded') return amount;
+  return (amount * 11) / 10;
+}
+
+export function formatDisplayYen(amount, tax, suffix = '') {
+  if (amount == null || Number.isNaN(Number(amount))) return '—';
+  const shown = formatYen(applyDisplayTax(amount, tax));
+  if (isTaxUnstated(tax)) return `${shown}${suffix}`;
+  return `${shown}${suffix}（税込）`;
+}
+
+export function formatEstimateYen(amount, tax) {
+  if (amount == null || Number.isNaN(Number(amount))) return '—';
+  const shown = formatYen(applyDisplayTax(amount, tax));
+  if (isTaxUnstated(tax)) return `${shown}（公式ページに税区分記載なし）`;
+  return `${shown}（税込）`;
+}
+
+export function quoteHeadline(plan) {
+  if (!(plan.publishedFloor && plan.publishedFloor.monthlyFrom != null)) {
+    return plan.quoteLabel || '要見積もり（公式非公開）';
+  }
+  const official = plan.publishedFloor.monthlyFrom;
+  if (plan.tax === 'excluded') {
+    return `要見積もり（公式下限: ${formatYen(applyDisplayTax(official, 'excluded'))}〜・税込）`;
+  }
+  if (plan.tax === 'included') {
+    return `要見積もり（公式下限: ${formatYen(official)}〜・税込）`;
+  }
+  return `要見積もり（公式下限: ${formatYen(official)}〜）`;
+}
+
+function pushListedPrice(lines, officialBits, plan, label, amount, suffix = '') {
+  if (amount == null) return;
+  lines.push(`${label} ${formatDisplayYen(amount, plan.tax, suffix)}`);
+  if (plan.tax === 'excluded') officialBits.push(`${label} ${formatYen(amount)}${suffix}`);
+}
+
+export function listPriceView(plan) {
+  if (plan.model === 'quote') {
+    let note = '';
+    if (plan.publishedFloor && plan.publishedFloor.monthlyFrom != null && plan.tax === 'excluded') {
+      note = `公式税抜価格から消費税10%で換算（公式税抜: ${formatYen(plan.publishedFloor.monthlyFrom)}〜）`;
+    } else if (plan.tax === 'included') {
+      note = '公式の税込価格（二重に消費税は加えていません）';
+    } else if (isTaxUnstated(plan.tax)) {
+      note = '公式ページに税区分記載なし';
+    }
+    return { lines: [quoteHeadline(plan)], note };
+  }
+  const lines = [];
+  const officialBits = [];
+  if (plan.base) {
+    pushListedPrice(lines, officialBits, plan, '年払月あたり', plan.base.annualMonthlyEq);
+    if (plan.base.annualTotal != null) pushListedPrice(lines, officialBits, plan, '年額', plan.base.annualTotal);
+    else if (plan.base.annualMonthlyEq != null) {
+      pushListedPrice(lines, officialBits, plan, '年額換算', plan.base.annualMonthlyEq * 12, '（月あたり×12）');
+    }
+    if (plan.base.monthly != null) pushListedPrice(lines, officialBits, plan, '月払', plan.base.monthly);
+  }
+  if (plan.perUser) {
+    pushListedPrice(lines, officialBits, plan, '年払', plan.perUser.annualMonthlyEq, '/人');
+    pushListedPrice(lines, officialBits, plan, '月払', plan.perUser.monthly, '/人');
+    if (plan.perUser.byFeatureCount) {
+      for (const [count, value] of Object.entries(plan.perUser.byFeatureCount)) {
+        pushListedPrice(lines, officialBits, plan, `${count}機能`, value, '/人');
+      }
+    }
+  }
+  if (plan.minimumMonthly != null) pushListedPrice(lines, officialBits, plan, '最低', plan.minimumMonthly);
+  let note = '公式ページに税区分記載なし';
+  if (plan.tax === 'excluded') {
+    note = officialBits.length
+      ? `公式税抜価格から消費税10%で換算（公式税抜: ${officialBits.join(' / ')}）`
+      : '公式税抜価格から消費税10%で換算';
+  } else if (plan.tax === 'included') {
+    note = '公式の税込価格（二重に消費税は加えていません）';
+  }
+  return { lines: lines.length ? lines : ['公式記載を参照'], note };
+}
+
+export function extraPriceView(plan) {
+  const extra = plan.extraUser;
+  if (!extra) return { text: '—', note: '' };
+  const bits = [];
+  const officialBits = [];
+  const add = (label, amount) => {
+    if (amount == null) return;
+    const shown = formatDisplayYen(amount, plan.tax);
+    bits.push(label ? `${label} ${shown}` : shown);
+    if (plan.tax === 'excluded') officialBits.push(label ? `${label} ${formatYen(amount)}` : formatYen(amount));
+  };
+  add('', extra.monthly);
+  add('年払', extra.annualMonthlyEq);
+  if (extra.annualMonthlyEqTiers && typeof extra.annualMonthlyEqTiers === 'object') {
+    for (const [key, value] of Object.entries(extra.annualMonthlyEqTiers)) add(key, value);
+  }
+  const text = bits.join(' / ') || '記載あり';
+  let note = '';
+  if (plan.tax === 'excluded' && officialBits.length) {
+    note = `公式税抜価格から消費税10%で換算（公式税抜: ${officialBits.join(' / ')}）`;
+  } else if (isTaxUnstated(plan.tax) && bits.length) {
+    note = '公式ページに税区分記載なし';
+  }
+  return { text, note };
 }
 
 export function isMfSharedPlan(plan) {
@@ -139,7 +257,10 @@ function mfExtraForCategories(plan, categories, headcount) {
       extra += over * row.unit;
       const label =
         key === 'accounting' ? '会計' : key === 'invoice' ? '請求書' : key === 'expense' ? '経費' : '勤怠';
-      notes.push(`${label}の追加: ${row.included}名まで含み、超過${over}名 × ${row.unit}円`);
+      const unitText = formatDisplayYen(row.unit, plan.tax);
+      const official =
+        plan.tax === 'excluded' ? `。公式税抜は${formatYen(row.unit)}` : '';
+      notes.push(`${label}の追加: ${row.included}名まで含み、超過${over}名 × ${unitText}${official}`);
       if (row.activeUsersOnly) {
         notes.push('経費の追加単価は、公式記載どおり申請・承認を行ったユーザーが対象です。試算では入力人数を使っています。');
       }
@@ -204,12 +325,18 @@ export function calculatePlan(plan, input = {}) {
   const billing = billingList(plan);
 
   if (plan.model === 'quote') {
-    let display = plan.quoteLabel || '要見積もり（公式非公開）';
+    const display = quoteHeadline(plan);
     if (plan.publishedFloor && plan.publishedFloor.monthlyFrom != null) {
-      display = `要見積もり（公式下限: ${formatYen(plan.publishedFloor.monthlyFrom)}〜）`;
-      notes.push(plan.publishedFloor.note);
+      if (plan.publishedFloor.note) notes.push(plan.publishedFloor.note);
+      if (plan.tax === 'excluded') {
+        notes.push(
+          `公式税抜価格から消費税10%で換算（公式税抜: ${formatYen(plan.publishedFloor.monthlyFrom)}〜）。下限以外の月額は推測していません。`,
+        );
+      }
     }
     notes.push('公式が金額を公開していないため、推測の月額は出していません。');
+    if (plan.tax === 'included') notes.push('税込表示（公式の税込価格のまま。二重に消費税を加えていません）');
+    if (isTaxUnstated(plan.tax)) notes.push('公式ページに税区分記載なし。未確認の消費税加算はしていません。');
     return {
       planId: plan.id,
       serviceId: plan.serviceId,
@@ -282,6 +409,13 @@ export function calculatePlan(plan, input = {}) {
       const extra = extraUnit(plan, useCycle, headcount);
       if (extra.note) notes.push(extra.note);
       if (over > 0 && extra.unknown) {
+        if (plan.tax === 'excluded') {
+          notes.push(`公式税抜価格から消費税10%で換算（公式税抜: 月額 ${formatYen(base)}）`);
+        } else if (plan.tax === 'included') {
+          notes.push('税込表示（公式の税込価格のまま。二重に消費税を加えていません）');
+        } else {
+          notes.push('公式ページに税区分記載なし。未確認の消費税加算はしていません。');
+        }
         return {
           planId: plan.id,
           serviceId: plan.serviceId,
@@ -291,10 +425,10 @@ export function calculatePlan(plan, input = {}) {
           tax: plan.tax,
           taxLabel: taxLabel(plan.tax),
           status: 'partial',
-          monthly: base,
-          annual: base == null ? null : base * 12,
-          displayMonthly: `${formatYen(base)} ＋ 追加単価は公式比較表に記載なし`,
-          displayAnnual: `${formatYen(base == null ? null : base * 12)} ＋ 追加単価は公式比較表に記載なし`,
+          monthly: applyDisplayTax(base, plan.tax),
+          annual: base == null ? null : applyDisplayTax(base * 12, plan.tax),
+          displayMonthly: `${formatEstimateYen(base, plan.tax)} ＋ 追加単価は公式比較表に記載なし`,
+          displayAnnual: `${formatEstimateYen(base == null ? null : base * 12, plan.tax)} ＋ 追加単価は公式比較表に記載なし`,
           notes: [...notes, '超過人数の追加単価が公式に無いため、推測していません。', ...(plan.notes || [])],
           quote: false,
         };
@@ -309,15 +443,35 @@ export function calculatePlan(plan, input = {}) {
     const raw = unit == null ? null : unit * headcount;
     const min = plan.minimumMonthly ?? 0;
     monthly = raw == null ? null : Math.max(min, raw);
-    notes.push(`機能数${feat.count}、単価${unit}円/人、最低利用料金${formatYen(min)}（税抜）。`);
+    if (plan.tax === 'excluded') {
+      notes.push(
+        `機能数${feat.count}、単価${formatDisplayYen(unit, plan.tax)}/人、最低利用料金${formatDisplayYen(min, plan.tax)}。公式税抜は単価${formatYen(unit)}/人、最低${formatYen(min)}。`,
+      );
+    } else if (plan.tax === 'included') {
+      notes.push(`機能数${feat.count}、単価${formatDisplayYen(unit, plan.tax)}/人、最低利用料金${formatDisplayYen(min, plan.tax)}。`);
+    } else {
+      notes.push(
+        `機能数${feat.count}、単価${formatYen(unit)}/人、最低利用料金${formatYen(min)}。公式ページに税区分記載なし。`,
+      );
+    }
   }
 
   if (monthly == null) {
     return unavailable(plan, '公式料金から月額を確定できません');
   }
 
-  if (plan.tax === 'included') notes.push('税込表示（公式値のまま。税抜へは換算していません）');
-  if (plan.tax === 'not_stated' || plan.tax === 'unknown') notes.push(taxLabel(plan.tax));
+  const officialMonthly = monthly;
+  const cycleUsed = billing.includes(cycle) || !billing.length ? cycle : billing[0];
+  const officialAnnual = annualTotalOf(plan, officialMonthly, cycleUsed);
+  if (plan.tax === 'excluded') {
+    notes.push(
+      `公式税抜価格から消費税10%で換算（公式税抜: 月額 ${formatYen(officialMonthly)}${officialAnnual == null ? '' : ` / 年額 ${formatYen(officialAnnual)}`}）`,
+    );
+  } else if (plan.tax === 'included') {
+    notes.push('税込表示（公式の税込価格のまま。二重に消費税を加えていません）');
+  } else {
+    notes.push('公式ページに税区分記載なし。未確認の消費税加算はしていません。');
+  }
   if (plan.campaign) notes.push(`公式にキャンペーン記載あり（試算には使っていません）: ${plan.campaign}`);
   if (isMfSharedPlan(plan)) {
     notes.push('マネーフォワード クラウドの共通プランです。会計・請求書・経費・勤怠などを併用しても基本料金は1回のみです。');
@@ -326,8 +480,9 @@ export function calculatePlan(plan, input = {}) {
     notes.push('従量課金は試算に含めていません。公式記載: ' + plan.usageFees.join(' / '));
   }
 
-  const annual = annualTotalOf(plan, monthly, billing.includes(cycle) || !billing.length ? cycle : billing[0]);
   const tax = taxLabel(plan.tax);
+  const monthlyOut = applyDisplayTax(officialMonthly, plan.tax);
+  const annualOut = officialAnnual == null ? null : applyDisplayTax(officialAnnual, plan.tax);
 
   return {
     planId: plan.id,
@@ -338,10 +493,12 @@ export function calculatePlan(plan, input = {}) {
     tax: plan.tax,
     taxLabel: tax,
     status: 'priced',
-    monthly,
-    annual,
-    displayMonthly: `${formatYen(monthly)}（${tax}）`,
-    displayAnnual: `${formatYen(annual)}（${tax}）`,
+    monthly: monthlyOut,
+    annual: annualOut,
+    officialMonthly,
+    officialAnnual,
+    displayMonthly: formatEstimateYen(officialMonthly, plan.tax),
+    displayAnnual: formatEstimateYen(officialAnnual, plan.tax),
     notes: [...notes, ...(plan.notes || [])],
     quote: false,
     mfShared: isMfSharedPlan(plan),
@@ -422,13 +579,24 @@ export function combineResults(selectedPlans, input, data) {
     notes.push('異なるマネーフォワード共通プランが同時に選ばれています。契約は1プランである前提で、基本料金の重複だけを除いています。');
   }
 
+  const hasUnstatedTax = lines.some((line) => line.status === 'priced' && isTaxUnstated(line.tax));
+  if (hasUnstatedTax) {
+    notes.push('税区分の記載がないプランを含むため、合計には公式記載の金額をそのまま含んでいます。未確認の消費税加算はしていません。');
+  }
+  const totalMonthly = complete ? monthly : null;
+  const totalAnnual = complete ? monthly * 12 : null;
+  const totalIsTaxIncluded = complete && !hasUnstatedTax;
+
   return {
-    monthly: complete ? monthly : null,
-    annual: complete ? monthly * 12 : null,
+    monthly: totalMonthly,
+    annual: totalAnnual,
+    displayMonthly: totalMonthly == null ? null : totalIsTaxIncluded ? `${formatYen(totalMonthly)}（税込）` : formatYen(totalMonthly),
+    displayAnnual: totalAnnual == null ? null : totalIsTaxIncluded ? `${formatYen(totalAnnual)}（税込）` : formatYen(totalAnnual),
     complete,
     lines,
     notes: [...new Set(notes)],
     mfDeduped: seenMf.size > 0 && mfPlans.length > seenMf.size,
+    hasUnstatedTax,
   };
 }
 
