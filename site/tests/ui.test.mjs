@@ -16,7 +16,7 @@ function read(file) {
   return fs.readFileSync(path.join(dist, file), 'utf8');
 }
 
-test('トップはセグメントトグル・人数クイック選択・コピー・スティッキー合計を持つ', () => {
+test('トップはセグメントトグル・人数クイック選択・試算結果ヘッダーを持つ', () => {
   const html = read('index.html');
   assert.match(html, /name="audience"[^>]*value="corporate"/);
   assert.match(html, /name="audience"[^>]*value="sole_proprietor"/);
@@ -30,11 +30,32 @@ test('トップはセグメントトグル・人数クイック選択・コピ�
   assert.match(html, /data-headcount="50"/);
   assert.match(html, /必須機能で絞り込み/);
   assert.match(html, /data-jobcan-panel/);
-  assert.match(html, /data-sticky-total/);
+  assert.match(html, /data-result-meta/);
   assert.match(html, /data-copy-estimate/);
+  assert.match(html, /試算結果をコピー/);
+  assert.match(html, /公式料金に基づく各ツールの月額・年額（税込）がすぐに更新されます/);
   assert.match(html, /simulator\.js/);
   assert.doesNotMatch(html, /<select id="audience"/);
   assert.doesNotMatch(html, /border-left: 8px/);
+});
+
+test('トップHTMLとシミュレーターJSに合計選択UIが残っていない', () => {
+  const html = read('index.html');
+  const js = read('simulator.js');
+  const css = read('styles.css');
+  for (const src of [html, js, css]) {
+    assert.doesNotMatch(src, /このプランを合計に入れる/);
+    assert.doesNotMatch(src, /プラン未選択/);
+    assert.doesNotMatch(src, /data-sticky-total/);
+    assert.doesNotMatch(src, /data-sticky-amount/);
+    assert.doesNotMatch(src, /has-sticky-total/);
+    assert.doesNotMatch(src, /合計は選んだプランだけを足します/);
+    assert.doesNotMatch(src, /各分野からプランを選ぶと、月額合計を表示します/);
+  }
+  assert.doesNotMatch(html, /data-total-empty/);
+  assert.doesNotMatch(html, /id="sim-total"/);
+  assert.doesNotMatch(js, /pick-plan/);
+  assert.doesNotMatch(js, /combineResults/);
 });
 
 test('比較ページは表と縦積みカードの両方を出し、公式出典を残す', () => {
@@ -59,13 +80,16 @@ test('スタイルは指定のミニマル配色と桁揃えを使う', () => {
   assert.doesNotMatch(css, /border-left:\s*8px/);
 });
 
-test('シミュレーターJSは選択合計・コピー・人数同期を扱う', () => {
+test('シミュレーターJSは条件ヘッダー・コピー・人数同期を扱う', () => {
   const js = read('simulator.js');
-  assert.match(js, /combineResults/);
-  assert.match(js, /見積もり内訳をコピー|data-copy-estimate/);
+  assert.match(js, /data-result-meta|result-meta/);
+  assert.match(js, /の試算結果/);
+  assert.match(js, /試算結果をコピー|data-copy-estimate/);
   assert.match(js, /コピーしました/);
   assert.match(js, /headcount-range/);
   assert.match(js, /referrerpolicy="no-referrer-when-downgrade"/);
   assert.match(js, /公式サイトを見る（PR・広告）/);
+  assert.match(js, /公式サイトを見る/);
   assert.match(js, /impressionUrl/);
+  assert.match(js, /rel="sponsored noopener noreferrer"/);
 });

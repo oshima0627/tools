@@ -34,7 +34,6 @@ body {
   overflow-wrap: break-word;
   letter-spacing: -0.011em;
 }
-body.has-sticky-total { padding-bottom: 6.5rem; }
 
 .skip-link {
   position: absolute;
@@ -334,7 +333,7 @@ td .note, .tax-note {
   overflow-wrap: anywhere;
   line-break: auto;
 }
-td.price, .num, .price, .total-monthly, .total-annual, .breakdown, .sample-lines li, .compare-card dd {
+td.price, .num, .price, .sample-lines li, .compare-card dd {
   font-variant-numeric: tabular-nums;
 }
 thead th {
@@ -388,13 +387,13 @@ tbody tr:hover td { background: #fcfcfd; }
 
 .sim { margin: 0 0 1.25rem; }
 .sim-workspace { display: block; }
-.sim-panel, .sim-result-card, .sim-card, .card, .tool-card {
+.sim-panel, .sim-card, .card, .tool-card {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow);
 }
-.sim-panel, .sim-result-card { padding: 1.15rem 1.15rem 1.2rem; }
+.sim-panel { padding: 1.15rem 1.15rem 1.2rem; }
 .sim h2 { margin: 0 0 .2rem; font-size: 1.05rem; }
 .sim-lead { margin: 0 0 1rem; color: var(--muted); font-size: .86rem; line-height: 1.6; }
 .sim-controls { display: grid; gap: .9rem; }
@@ -501,7 +500,7 @@ tbody tr:hover td { background: #fcfcfd; }
 .sim input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .quick-heads { display: flex; flex-wrap: wrap; gap: .4rem; }
-.quick-heads button, .copy-btn, .sticky-total button {
+.quick-heads button, .copy-btn {
   appearance: none;
   border: 1px solid var(--line-strong);
   background: var(--surface);
@@ -588,88 +587,55 @@ tbody tr:hover td { background: #fcfcfd; }
 .acc-inner .checks + [data-jobcan-panel],
 .acc-inner .field-label + .checks { margin-bottom: .7rem; }
 
-.sim-stage { display: grid; gap: .85rem; align-content: start; }
-.sim-result, .sim-result-card, #sim-total { scroll-margin-top: 5rem; }
+.sim-stage { display: grid; gap: .7rem; align-content: start; }
+.sim-result, #sim-result { scroll-margin-top: 5rem; }
 .sim-result { margin: 0; }
-.total-block { margin: 0 0 .85rem; }
 [hidden] { display: none !important; }
-.total-label {
+.sim-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem .9rem;
+  min-height: 2rem;
+}
+.result-meta {
   margin: 0;
   color: var(--muted);
-  font-size: .75rem;
-  font-weight: 600;
-  letter-spacing: .04em;
-}
-.total-monthly {
-  margin: .1rem 0 0;
-  font-size: clamp(2rem, 3.4vw, 2.55rem);
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.total-monthly span {
-  font-size: .95rem;
+  font-size: .82rem;
   font-weight: 500;
-  color: var(--muted);
-  margin-left: .2rem;
-  letter-spacing: -0.01em;
+  line-height: 1.45;
 }
-.total-annual { margin: .3rem 0 0; color: var(--muted); font-variant-numeric: tabular-nums; font-size: .9rem; }
-.total-empty { margin: .35rem 0 0; color: var(--muted); font-size: .9rem; }
-
-.breakdown { list-style: none; margin: 0 0 .9rem; padding: 0; }
-.breakdown li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: .6rem;
-  padding: .7rem 0;
-  border-top: 1px solid var(--line);
-  font-variant-numeric: tabular-nums;
-}
-.breakdown .muted { display: block; font-weight: 400; }
-.result-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; }
 .copy-btn {
+  flex: none;
   border-color: transparent;
-  color: var(--accent-hover);
-  background: var(--accent-soft);
-  font-weight: 600;
-  min-height: 2.3rem;
-  padding: .3rem .9rem;
+  color: var(--muted);
+  background: transparent;
+  font-weight: 500;
+  min-height: 1.9rem;
+  padding: .2rem .55rem;
+  font-size: .78rem;
 }
-.copy-btn:hover { background: var(--accent-mid); }
-.copy-btn[data-copied="true"] { background: var(--accent); color: #fff; }
+.copy-btn:hover { background: var(--accent-soft); color: var(--accent-hover); }
+.copy-btn[data-copied="true"] { background: var(--accent-soft); color: var(--accent-hover); }
 
 .sim-result h3 {
-  margin: .2rem 0 .55rem;
+  margin: .15rem 0 .5rem;
   font-size: .78rem;
   color: var(--muted);
   letter-spacing: .04em;
   font-weight: 600;
 }
+.sim-result h3:first-child { margin-top: 0; }
 .sim-cards { display: grid; gap: .65rem; margin: 0 0 .4rem; }
 .sim-card, .sim-card p, .sim-card h4 { max-width: 100%; overflow-wrap: anywhere; }
-.sim-card { padding: .9rem 1rem; transition: border-color .16s ease, background .16s ease; }
-.sim-card.is-picked {
-  background: var(--accent-soft);
-  border-color: rgba(13, 148, 136, 0.35);
-}
+.sim-card { padding: .9rem 1rem; }
 .sim-card h4 { margin: 0 0 .25rem; font-size: .95rem; }
 .sim-card p { margin: 0 0 .3rem; }
 .sim-card .source-links a { white-space: normal; }
-.price { font-weight: 600; color: var(--fg); font-variant-numeric: tabular-nums; }
+.price { font-weight: 600; color: var(--fg); font-variant-numeric: tabular-nums; font-size: 1.02rem; word-break: keep-all; line-break: strict; }
 .tax-included { color: var(--fg); }
-.pick-plan {
-  display: inline-flex;
-  align-items: center;
-  gap: .4rem;
-  margin: .25rem 0 .15rem;
-  font-weight: 600;
-  font-size: .84rem;
-  color: var(--accent-hover);
-  cursor: pointer;
-}
-.sim-card .source-links p { margin: .4rem 0 0; }
+.sim-card .source-links { margin: .15rem 0 .2rem; }
+.sim-card .source-links p { margin: .35rem 0 0; }
 .sim-card .source-links a { font-weight: 600; }
 
 .cards {
@@ -723,8 +689,6 @@ tbody tr:hover td { background: #fcfcfd; }
 .site-footer .note { margin: .35rem 0 .25rem; max-width: 46rem; }
 .copy { color: var(--muted-2); font-size: .8rem; margin: 0; }
 
-.sticky-total { display: none; }
-
 @media (min-width: 960px) {
   .sim-workspace {
     display: grid;
@@ -739,51 +703,37 @@ tbody tr:hover td { background: #fcfcfd; }
 }
 
 @media (max-width: 959px) {
-  .sim-panel { padding: .95rem .95rem 1rem; }
-  .sim-lead { margin-bottom: .6rem; }
-  .sim-controls { gap: .65rem; }
-  .sim .cat-field { margin-top: .65rem; }
-  .sim-more { margin-top: .6rem; }
-  .seg-toggle label { min-height: 2.15rem; }
-  .sim input[type="range"] { margin: .3rem 0 .55rem; }
+  .hero { margin: .05rem 0 .35rem; }
+  .hero h1 { font-size: 1.38rem; margin-bottom: .12rem; }
+  .hero .lead { font-size: .88rem; margin-bottom: .35rem; }
+  .meta-strip { margin-bottom: .7rem; }
+  .sim-workspace { display: grid; gap: .7rem; }
+  .sim-panel { padding: .8rem .85rem .85rem; }
+  .sim h2 { font-size: .98rem; }
+  .sim-lead { margin-bottom: .5rem; font-size: .8rem; }
+  .sim-controls { grid-template-columns: 1fr 1fr; gap: .5rem .55rem; }
+  .headcount-block { grid-column: 1 / -1; }
+  .sim .cat-field { margin-top: .5rem; }
+  .sim-more { margin-top: .5rem; }
+  .sim-more summary { padding: .62rem .8rem; }
+  .seg-toggle label { min-height: 2.05rem; font-size: .86rem; }
+  .sim input[type="range"] { margin: .2rem 0 .4rem; }
+  .quick-heads button { min-height: 1.85rem; padding: .15rem .65rem; }
+  .chip { padding: .3rem .62rem; font-size: .8rem; }
+  .sim-stage { gap: .5rem; }
+  .sim-card { padding: .75rem .85rem; }
+  .sim-card .price { font-size: .95rem; }
 }
 
 @media (max-width: 960px) {
   .table-wrap, .scroll-hint { display: none; }
   .compare-cards { display: grid; }
   .cards { grid-template-columns: 1fr 1fr; }
-  body.has-sticky-total .sticky-total {
-    display: block;
-    position: fixed;
-    left: .75rem;
-    right: .75rem;
-    bottom: .75rem;
-    z-index: 120;
-    padding: .45rem;
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.92);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(24, 24, 27, 0.08);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px -16px rgba(15, 23, 42, 0.28);
-  }
-  .sticky-total button {
-    width: 100%;
-    border: 0;
-    background: transparent;
-    min-height: 2.6rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: .15rem .7rem;
-    font-weight: 600;
-    border-radius: 12px;
-  }
-  .sticky-total strong { font-variant-numeric: tabular-nums; font-size: 1.02rem; letter-spacing: -0.02em; }
+  .sim-result-head { align-items: flex-start; }
 }
 
 @media (max-width: 768px) {
-  .l-wrap { padding: 1rem .9rem 3.2rem; }
+  .l-wrap { padding: .75rem .9rem 2.4rem; }
   .site-header__inner { padding: 0 .9rem; gap: .55rem; }
   .site-name { font-size: .86rem; }
   .gnav a { font-size: .78rem; padding: .3rem .62rem; }
