@@ -284,7 +284,7 @@ function simulatorHtml(site, categoryId, assets = ASSETS) {
     <div class="sim-workspace">
       <div class="sim-panel">
         <h2>人数×機能別 月額・年額シミュレーター</h2>
-        <p class="sim-lead">条件を変えると、公式料金に基づく候補がすぐに更新されます。合計は選んだプランだけを足します。</p>
+        <p class="sim-lead">条件を変えると、公式料金に基づく各ツールの月額・年額（税込）がすぐに更新されます。</p>
         <div class="sim-controls">
           <fieldset class="seg">
             <legend>事業形態</legend>
@@ -350,28 +350,14 @@ function simulatorHtml(site, categoryId, assets = ASSETS) {
         </details>
       </div>
       <div class="sim-stage">
-        <div class="sim-result-card" id="sim-result">
-          <div class="total-block" id="sim-total">
-            <p class="total-label">月額合計</p>
-            <p class="total-empty" data-total-empty>各分野からプランを選ぶと、月額合計を表示します。最安値の自動合計は出していません。</p>
-            <p class="total-monthly" data-total-monthly hidden></p>
-            <p class="total-annual" data-total-annual hidden></p>
-          </div>
-          <ul class="breakdown" data-breakdown hidden></ul>
-          <div class="result-actions">
-            <button type="button" class="copy-btn" data-copy-estimate>見積もり内訳をコピー</button>
-          </div>
+        <div class="sim-result-head" id="sim-result">
+          <p class="result-meta" data-result-meta>法人・5人・年払い の試算結果</p>
+          <button type="button" class="copy-btn" data-copy-estimate>試算結果をコピー</button>
         </div>
         <div class="sim-result" data-sim-out></div>
       </div>
     </div>
   </section>
-  <div class="sticky-total" data-sticky-total>
-    <button type="button" data-sticky-jump>
-      <span>月額合計</span>
-      <strong data-sticky-amount>プラン未選択</strong>
-    </button>
-  </div>
   <script src="/engine.js?v=${assets.engine}"></script>
   <script src="/simulator.js?v=${assets.sim}"></script>`;
 }

@@ -15,17 +15,11 @@
     jobcan: [...root.querySelectorAll('[name="jobcan"]')],
     jobcanPanel: root.querySelector('[data-jobcan-panel]'),
     out: root.querySelector('[data-sim-out]'),
-    totalEmpty: root.querySelector('[data-total-empty]'),
-    totalMonthly: root.querySelector('[data-total-monthly]'),
-    totalAnnual: root.querySelector('[data-total-annual]'),
-    breakdown: root.querySelector('[data-breakdown]'),
+    resultMeta: root.querySelector('[data-result-meta]'),
     copyBtn: root.querySelector('[data-copy-estimate]'),
-    stickyAmount: document.querySelector('[data-sticky-amount]'),
-    stickyJump: document.querySelector('[data-sticky-jump]'),
     quick: [...root.querySelectorAll('[data-headcount]')],
   };
 
-  const picks = {};
   let lastCopyText = '';
   let cache = { data: null, affiliate: null };
   let lastCandidateKey = '';
@@ -166,15 +160,11 @@
     return (
       '<div class="source-links"><p><a class="btn btn-ghost" href="' +
       esc(plan.pricingUrl) +
-      '" rel="noopener noreferrer">公式料金ページ（確認日: ' +
+      '" rel="noopener noreferrer">公式サイトを見る</a></p>' +
+      '<p class="note">公式料金ページ（確認日: ' +
       esc(plan.checkedAt) +
-      '）</a></p></div>'
+      '）</p></div>'
     );
-  }
-
-  function yenHero(n) {
-    if (n == null || Number.isNaN(n)) return '—';
-    return '¥' + Math.round(n).toLocaleString('ja-JP');
   }
 
   function audienceLabel(value) {
@@ -185,81 +175,32 @@
     return value === 'monthly' ? '月払い' : '年払い';
   }
 
-  function prunePicks(sim) {
-    for (const cat of Object.keys(picks)) {
-      const rows = sim.byCategory[cat] || [];
-      if (!rows.some((row) => row.planId === picks[cat] && row.status === 'priced')) {
-        delete picks[cat];
-      }
-    }
-    for (const cat of Object.keys(picks)) {
-      if (!sim.categories.includes(cat)) delete picks[cat];
-    }
+  function resultCount(sim) {
+    return sim.categories.reduce((sum, cat) => sum + ((sim.byCategory[cat] || []).length), 0);
   }
 
-  function selectedPlans(data, sim) {
-    return sim.categories.map((cat) => (picks[cat] ? byPlan(data, picks[cat]) : null)).filter(Boolean);
+  function categoryRows(sim, cat) {
+    return [...(sim.byCategory[cat] || [])].sort((a, b) => {
+      const ap = a.status === 'priced' ? 0 : 1;
+      const bp = b.status === 'priced' ? 0 : 1;
+      return ap - bp;
+    });
   }
 
-  function updateSticky(combined, hasPicks) {
-    if (!els.stickyAmount) return;
-    if (!hasPicks) {
-      els.stickyAmount.textContent = 'プラン未選択';
-      return;
-    }
-    if (!combined || !combined.complete || combined.monthly == null) {
-      els.stickyAmount.textContent = '合計を確定できません';
-      return;
-    }
-    const taxMark = combined.hasUnstatedTax ? '' : '（税込）';
-    els.stickyAmount.textContent = yenHero(combined.monthly) + taxMark + ' /月';
+  function updateResultMeta(input, sim) {
+    if (!els.resultMeta) return;
+    els.resultMeta.textContent =
+      audienceLabel(input.audience) +
+      '・' +
+      input.headcount +
+      '人・' +
+      cycleLabel(input.cycle) +
+      ' の試算結果（' +
+      resultCount(sim) +
+      '件）';
   }
 
-  function updateTotals(input, combined, chosen) {
-    if (!chosen.length) {
-      els.totalEmpty.hidden = false;
-      els.totalEmpty.textContent = '各分野からプランを選ぶと、月額合計を表示します。最安値の自動合計は出していません。';
-      els.totalMonthly.hidden = true;
-      els.totalAnnual.hidden = true;
-    } else if (combined.complete && combined.monthly != null) {
-      els.totalEmpty.hidden = true;
-      els.totalMonthly.hidden = false;
-      els.totalAnnual.hidden = false;
-      const taxMark = combined.hasUnstatedTax ? '' : '（税込）';
-      els.totalMonthly.innerHTML = esc(yenHero(combined.monthly)) + '<span>/月' + taxMark + '</span>';
-      els.totalAnnual.textContent =
-        '年額 ' + Engine.formatYen(combined.annual) + taxMark + '（' + cycleLabel(input.cycle) + 'の場合）';
-    } else {
-      els.totalEmpty.hidden = false;
-      els.totalEmpty.textContent = '選んだプランに要見積もり等が含まれるため、合計金額は出していません。';
-      els.totalMonthly.hidden = true;
-      els.totalAnnual.hidden = true;
-    }
-
-    if (!combined.lines.length) {
-      els.breakdown.hidden = true;
-      els.breakdown.innerHTML = '';
-    } else {
-      els.breakdown.hidden = false;
-      els.breakdown.innerHTML = combined.lines
-        .map((line) => {
-          return (
-            '<li><div>' +
-            esc(line.name) +
-            '<span class="muted">' +
-            esc(line.plan) +
-            ' ／ ' +
-            esc(line.taxLabel) +
-            '</span></div><div class="price">' +
-            esc(line.displayMonthly) +
-            '</div></li>'
-          );
-        })
-        .join('');
-    }
-  }
-
-  function buildCopyText(data, input, sim, combined, catName) {
+  function buildCopyText(data, input, sim, catName) {
     const lines = [];
     lines.push('業務ツール見積もり帳');
     lines.push('事業形態: ' + audienceLabel(input.audience));
@@ -270,28 +211,22 @@
     if (input.categories.includes('attendance') && input.jobcanFeatures.length) {
       lines.push('ジョブカン機能: ' + input.jobcanFeatures.join('、'));
     }
+    lines.push('試算結果: ' + resultCount(sim) + '件');
     lines.push('');
-    const chosen = selectedPlans(data, sim);
-    if (!chosen.length) {
-      lines.push('合計対象のプランは未選択です。');
-    } else {
-      for (const line of combined.lines) {
-        lines.push(line.name + ' ／ ' + line.plan);
-        lines.push('  月額 ' + line.displayMonthly + ' ／ 年額 ' + line.displayAnnual);
-        lines.push('  税区分: ' + line.taxLabel);
+    for (const cat of sim.categories) {
+      lines.push(catName[cat] || cat);
+      const rows = categoryRows(sim, cat);
+      if (!rows.length) {
+        lines.push('  該当するプランはありません。');
+        continue;
+      }
+      for (const row of rows) {
+        lines.push(row.name + ' ／ ' + row.plan);
+        lines.push('  月額 ' + row.displayMonthly + ' ／ 年額 ' + row.displayAnnual);
+        lines.push('  税区分: ' + row.taxLabel);
       }
       lines.push('');
-      if (combined.complete && combined.monthly != null) {
-        lines.push('月額合計: ' + (combined.displayMonthly || Engine.formatYen(combined.monthly)));
-        lines.push('年額: ' + (combined.displayAnnual || Engine.formatYen(combined.annual)));
-      } else {
-        lines.push('月額合計: 要見積もり等を含むため確定していません');
-      }
-      if (combined.notes && combined.notes.length) {
-        lines.push(combined.notes.join(' '));
-      }
     }
-    lines.push('');
     lines.push('試算は概算です。オプション・キャンペーン・契約条件により実際の請求額は異なります。');
     lines.push('https://tools.nexeed-lab.com/');
     return lines.join('\n');
@@ -303,19 +238,17 @@
 
   function renderCandidates(data, affiliate, input, sim, catName) {
     let html = '';
-    html += '<p class="note">' + (Engine.HEADCOUNT_NOTES[input.categories[0]] || '') + '</p>';
-    if (input.categories.length > 1) {
-      html += '<p class="note">人数の意味は分野ごとに異なります。会計は利用者、勤怠は従業員、チャットはユーザーとして公式条件に当てています。</p>';
-    }
 
     for (const cat of sim.categories) {
-      const rows = sim.byCategory[cat] || [];
+      const rows = categoryRows(sim, cat);
       html += '<h3>' + (catName[cat] || cat) + '</h3>';
       html += '<div class="sim-cards">';
+      if (!rows.length) {
+        html += '<p class="note">該当するプランはありません。</p>';
+      }
       for (const row of rows) {
         const plan = data.plans.find((p) => p.id === row.planId);
-        const picked = picks[cat] === row.planId;
-        html += '<article class="sim-card' + (picked ? ' is-picked' : '') + '" data-plan-id="' + esc(row.planId) + '" data-cat="' + esc(cat) + '">';
+        html += '<article class="sim-card" data-plan-id="' + esc(row.planId) + '" data-cat="' + esc(cat) + '">';
         html += '<div class="sim-card__main">';
         html += '<h4>' + esc(row.name) + ' ／ ' + esc(row.plan) + '</h4>';
         if (row.status === 'priced') {
@@ -327,20 +260,12 @@
             ' ／ 年額 ' +
             esc(row.displayAnnual) +
             '</p>';
-          html +=
-            '<label class="pick-plan"><input type="radio" name="pick-' +
-            esc(cat) +
-            '" value="' +
-            esc(row.planId) +
-            '"' +
-            (picked ? ' checked' : '') +
-            '> このプランを合計に入れる</label>';
         } else {
           html += '<p class="price">' + esc(row.displayMonthly) + '</p>';
         }
-        html += '<p class="note">税区分: ' + esc(row.taxLabel) + '</p>';
         html += '</div>';
         html += sourceLinks(plan, affiliate);
+        html += '<p class="note">税区分: ' + esc(row.taxLabel) + '</p>';
         if (row.notes && row.notes.length) {
           const notes = row.notes.filter((n) => n !== row.displayMonthly).slice(0, 3);
           if (notes.length) html += '<p class="note">' + esc(notes.join(' / ')) + '</p>';
@@ -350,9 +275,10 @@
       html += '</div>';
     }
 
-    html += '<h3>選び方と合計の注意</h3>';
-    html +=
-      '<p>上の一覧は分野ごとの候補です。無料プランがある分野では 0円の候補が含まれます。契約するプランを選び、その金額を足して判断してください。掲載順位は料金の計算結果であり、報酬の有無では変えていません。</p>';
+    html += '<p class="note">' + (Engine.HEADCOUNT_NOTES[input.categories[0]] || '') + '</p>';
+    if (input.categories.length > 1) {
+      html += '<p class="note">人数の意味は分野ごとに異なります。会計は利用者、勤怠は従業員、チャットはユーザーとして公式条件に当てています。</p>';
+    }
     if (input.categories.length > 1) {
       const mf = data.plans.find((p) => p.id === 'mf-corp-small');
       if (mf && input.audience === 'corporate' && input.headcount <= 3) {
@@ -386,43 +312,12 @@
     els.out.innerHTML = html;
   }
 
-  function syncPickStyles() {
-    els.out.querySelectorAll('.sim-card').forEach((card) => {
-      const cat = card.getAttribute('data-cat');
-      const planId = card.getAttribute('data-plan-id');
-      const picked = picks[cat] === planId;
-      card.classList.toggle('is-picked', picked);
-      const radio = card.querySelector('input[type="radio"]');
-      if (radio) radio.checked = picked;
-    });
-  }
-
   function render(data, affiliate, input, rebuildCandidates) {
     const sim = Engine.simulate(data, input);
-    prunePicks(sim);
     const catName = Object.fromEntries((data.categories || []).map((c) => [c.id, c.name]));
-    const chosen = selectedPlans(data, sim);
-    const combined = chosen.length
-      ? Engine.combineResults(chosen, { ...input, categories: input.categories }, data)
-      : { complete: false, monthly: null, annual: null, lines: [], notes: [] };
-
-    updateTotals(input, combined, chosen);
+    updateResultMeta(input, sim);
     if (rebuildCandidates) renderCandidates(data, affiliate, input, sim, catName);
-    else syncPickStyles();
-
-    let extra = '';
-    if (combined.notes && combined.notes.length) extra += '<p class="note">' + esc(combined.notes.join(' ')) + '</p>';
-    let noteBox = root.querySelector('[data-total-notes]');
-    if (!noteBox) {
-      noteBox = document.createElement('div');
-      noteBox.setAttribute('data-total-notes', '');
-      els.breakdown.after(noteBox);
-    }
-    noteBox.innerHTML = extra;
-
-    lastCopyText = buildCopyText(data, input, sim, combined, catName);
-    updateSticky(combined, chosen.length > 0);
-    document.body.classList.add('has-sticky-total');
+    lastCopyText = buildCopyText(data, input, sim, catName);
   }
 
   function runNow() {
@@ -461,20 +356,12 @@
         btn.textContent = 'コピーしました';
         setTimeout(() => {
           btn.dataset.copied = 'false';
-          btn.textContent = '見積もり内訳をコピー';
+          btn.textContent = '試算結果をコピー';
         }, 1800);
       }
     } catch {
       if (btn) btn.textContent = 'コピーできませんでした';
     }
-  }
-
-  function applyPick(target) {
-    if (!target || !target.name || target.name.indexOf('pick-') !== 0) return false;
-    picks[target.name.slice(5)] = target.value;
-    lastCandidateKey = candidateKey(readInput());
-    if (cache.data) render(cache.data, cache.affiliate, readInput(), false);
-    return true;
   }
 
   document.addEventListener('pointerdown', () => {
@@ -502,7 +389,6 @@
     run();
   });
   root.addEventListener('change', (ev) => {
-    if (applyPick(ev.target)) return;
     if (ev.target && ev.target.closest && ev.target.closest('[data-sim-out]')) return;
     run();
   });
@@ -511,21 +397,11 @@
     if (quick && root.contains(quick)) {
       syncHeadcount(quick.getAttribute('data-headcount'), 'quick');
       run();
-      return;
     }
-    const pick = ev.target.closest('input[name^="pick-"]');
-    if (pick) applyPick(pick);
   });
 
   bindAccordion();
   if (els.copyBtn) els.copyBtn.addEventListener('click', copyEstimate);
-
-  if (els.stickyJump) {
-    els.stickyJump.addEventListener('click', () => {
-      const target = document.getElementById('sim-total') || document.getElementById('sim-result');
-      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  }
 
   Promise.all([
     fetch(dataUrl).then((r) => r.json()),
