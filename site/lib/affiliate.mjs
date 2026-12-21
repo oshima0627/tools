@@ -82,7 +82,7 @@ export function impressionPixelHtml(impressionUrl, esc) {
 }
 
 export function sponsoredAnchorHtml(href, label, esc) {
-  return `<a href="${esc(href)}" rel="sponsored noopener noreferrer" referrerpolicy="no-referrer-when-downgrade">${label}</a>`;
+  return `<a class="btn btn-cta" href="${esc(href)}" rel="sponsored noopener noreferrer" referrerpolicy="no-referrer-when-downgrade">${label}</a>`;
 }
 
 export function expectedServiceIds(pricingData) {
@@ -127,9 +127,9 @@ export function sourceBlockHtml(plan, affiliate, esc, staleHtml = '') {
 
 export function tableSourceCellHtml(plan, affiliate, esc) {
   const link = officialHref(plan, affiliate);
-  const checked = `<span class="note">確認日: ${esc(plan.checkedAt)}</span>`;
+  const checked = `<span class="note">確認日<br>${esc(plan.checkedAt)}</span>`;
   if (!link.sponsored) {
-    return `<a href="${esc(plan.pricingUrl)}" rel="noopener noreferrer">公式</a><br>${checked}`;
+    return `<a class="btn btn-ghost" href="${esc(plan.pricingUrl)}" rel="noopener noreferrer">公式</a><br>${checked}`;
   }
   return `<span class="source-ad">${sponsoredAnchorHtml(link.href, '公式サイト（PR）', esc)} <span class="muted">広告</span></span>${impressionPixelHtml(link.impressionUrl, esc)}<br><a href="${esc(plan.pricingUrl)}" rel="noopener noreferrer">公式料金</a><br>${checked}`;
 }

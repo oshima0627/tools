@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="業務ツール見積もり帳">
-  <rect width="64" height="64" rx="10" fill="#213555"/>
+  <rect width="64" height="64" rx="12" fill="#0D9488"/>
   <rect x="14" y="16" width="36" height="8" rx="2" fill="#ffffff"/>
-  <rect x="14" y="28" width="24" height="8" rx="2" fill="#d6deea"/>
+  <rect x="14" y="28" width="24" height="8" rx="2" fill="#CCFBF1"/>
   <rect x="14" y="40" width="30" height="8" rx="2" fill="#ffffff"/>
 </svg>
