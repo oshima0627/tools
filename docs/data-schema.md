@@ -13,6 +13,7 @@
 - スロットに値を入れる場合は `https://` のURL文字列、または `{ "url", "asp", "verifiedAt" または "checkedAt", "impressionUrl"? }`。`http://`、プレースホルダ、未確定値はビルドとテストで拒否する
 - `impressionUrl` は任意。設定するときは `https://` かつプレースホルダ禁止
 - ASPリンクがあるときは、CTA（広告/PR表記、`rel="sponsored noopener noreferrer"`、`referrerpolicy="no-referrer-when-downgrade"`）と公式料金ページの出典を分けて出す。`impressionUrl` があるときは 1×1 の計測 `img` を併設する。比較表・シミュレーター・個別ページ・分野ページも同じ規則に従う
+- Amazonアソシエイトは `site/data/amazon-associates.json` に Tracking ID `nexeedtools-22` と必須開示文を置く。リンクは `https://www.amazon.co.jp/s?k=<検索語>&tag=nexeedtools-22` の検索URLだけを使い、ASIN や静的価格は置かない
 
 ビルドは `pricingUrl` / `checkedAt` が欠けたプランで失敗する。`checkedAt` から90日を超えたプランには「情報が古い可能性があります」を表示する。
 

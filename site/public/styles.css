@@ -687,7 +687,34 @@ tbody tr:hover td { background: #fcfcfd; }
 .site-footer__inner { max-width: 1180px; margin-inline: auto; }
 .fnav { flex-wrap: wrap; gap: .35rem .9rem; margin-bottom: .7rem; }
 .site-footer .note { margin: .35rem 0 .25rem; max-width: 46rem; }
+.amazon-disclosure { color: var(--muted); }
+.legal-notes .amazon-disclosure { color: var(--muted); }
 .copy { color: var(--muted-2); font-size: .8rem; margin: 0; }
+
+.amazon-section { margin: 1.8rem 0 0; scroll-margin-top: 5.5rem; }
+.amazon-section h2 { margin: 0 0 .35rem; }
+.amazon-section__note {
+  margin: 0 0 .85rem;
+  color: var(--muted-2);
+  font-size: .8rem;
+}
+.amazon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: .75rem;
+}
+.amazon-card {
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 1.05rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.amazon-card h3 { margin: 0 0 .35rem; font-size: .95rem; }
+.amazon-card p { margin: 0; color: var(--muted); font-size: .86rem; }
+.amazon-card__cta { margin-top: auto; padding-top: .85rem; }
 
 @media (min-width: 960px) {
   .sim-workspace {
@@ -729,6 +756,7 @@ tbody tr:hover td { background: #fcfcfd; }
   .table-wrap, .scroll-hint { display: none; }
   .compare-cards { display: grid; }
   .cards { grid-template-columns: 1fr 1fr; }
+  .amazon-grid { grid-template-columns: 1fr 1fr; }
   .sim-result-head { align-items: flex-start; }
 }
 
@@ -738,6 +766,8 @@ tbody tr:hover td { background: #fcfcfd; }
   .site-name { font-size: .86rem; }
   .gnav a { font-size: .78rem; padding: .3rem .62rem; }
   .cards { grid-template-columns: 1fr; }
+  .amazon-grid { grid-template-columns: 1fr; }
+  .amazon-section { scroll-margin-top: 6.5rem; }
   .compare-card dl > div { grid-template-columns: 5.2rem 1fr; }
   .fnav { justify-content: flex-start; }
 }
