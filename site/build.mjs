@@ -13,10 +13,11 @@ import {
 import {
   analyticsBeaconHtml,
   analyticsPrivacyIssue,
-  sourceBlockHtml,
+  sourceGroupHtml,
   tableSourceCellHtml,
   validateAffiliateLinks,
 } from './lib/affiliate.mjs';
+import { groupPlansByService, offerBadgesHtml } from './lib/offers.mjs';
 import {
   amazonDisclosureHtml,
   amazonSectionHtml,
@@ -89,7 +90,9 @@ function assertPricing(data) {
 }
 
 function engineBrowserSource() {
-  const src = fs.readFileSync(path.join(ROOT, 'lib/engine.mjs'), 'utf8');
+  const src = ['lib/engine.mjs', 'lib/offers.mjs']
+    .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
+    .join('\n');
   const exported = [];
   const body = src.replace(/^export /gm, '');
   for (const m of src.matchAll(/^export (?:async )?(?:function|const|let|class) ([A-Za-z0-9_]+)/gm)) {
@@ -202,11 +205,21 @@ function consultCta(site) {
   </aside>`;
 }
 
-function sourceBlock(plan, affiliate) {
-  const stale = isStale(plan.checkedAt, new Date().toISOString().slice(0, 10))
+function staleHtmlFor(plan) {
+  return isStale(plan.checkedAt, new Date().toISOString().slice(0, 10))
     ? '<p class="warn">情報が古い可能性があります（確認日から90日超）。</p>'
     : '';
-  return sourceBlockHtml(plan, affiliate, esc, stale);
+}
+
+function sourcesHtml(plans, affiliate) {
+  return `<div class="source-list">${groupPlansByService(plans)
+    .map((group) => {
+      const stale = group.plans.some((plan) => staleHtmlFor(plan))
+        ? '<p class="warn">情報が古い可能性があります（確認日から90日超）。</p>'
+        : '';
+      return sourceGroupHtml(group, affiliate, esc, stale);
+    })
+    .join('')}</div>`;
 }
 
 function taxCellHtml(plan) {
@@ -237,12 +250,14 @@ function planMeta(plan) {
 }
 
 function comparisonCards(plans, affiliate) {
-  return `<div class="compare-cards">${plans
-    .map((plan) => {
-      const meta = planMeta(plan);
-      return `<article class="compare-card">
-        <h3>${esc(plan.name)}</h3>
+  return `<div class="compare-cards">${groupPlansByService(plans)
+    .map((group) => {
+      const cards = group.plans
+        .map((plan) => {
+          const meta = planMeta(plan);
+          return `<article class="compare-card">
         <p class="compare-plan">${esc(plan.plan)}</p>
+        ${offerBadgesHtml(plan, esc)}
         ${meta.mf ? `<p>${meta.mf.replace('<br>', '')}</p>` : ''}
         <dl>
           <div><dt>公式料金</dt><dd>${priceCellHtml(plan)}</dd></div>
@@ -251,8 +266,15 @@ function comparisonCards(plans, affiliate) {
           <div><dt>追加単価</dt><dd>${meta.extra}</dd></div>
           <div><dt>無料プラン</dt><dd>${esc(meta.free)}</dd></div>
         </dl>
-        <div class="compare-source">${tableSourceCellHtml(plan, affiliate, esc)}</div>
+        <p class="compare-official"><a href="${esc(plan.pricingUrl)}" rel="noopener noreferrer">${esc(plan.name)}の公式料金</a></p>
       </article>`;
+        })
+        .join('');
+      return `<section class="compare-service" data-service-id="${esc(group.serviceId)}">
+        <h3>${esc(group.name)}</h3>
+        ${cards}
+        <div class="compare-source">${tableSourceCellHtml(group.plans[0], affiliate, esc)}</div>
+      </section>`;
     })
     .join('')}</div>`;
 }
@@ -262,7 +284,7 @@ function comparisonTable(plans, affiliate) {
     .map((plan) => {
       const meta = planMeta(plan);
       return `<tr>
-        <td>${esc(plan.name)}${meta.mf}</td>
+        <td>${esc(plan.name)}${meta.mf}${offerBadgesHtml(plan, esc)}</td>
         <td>${esc(plan.plan)}</td>
         <td>${priceCellHtml(plan)}</td>
         <td>${taxCellHtml(plan)}</td>
@@ -454,9 +476,7 @@ function build() {
     const leadPath = path.join(ROOT, 'content/categories', `${cat.slug}.md`);
     const lead = fs.existsSync(leadPath) ? marked.parse(fs.readFileSync(leadPath, 'utf8')) : '';
     const plans = plansForCategory(data, cat.id);
-    const sources = [...new Map(plans.map((p) => [p.pricingUrl, p])).values()]
-      .map((p) => sourceBlock(p, affiliate))
-      .join('');
+    const sources = sourcesHtml(plans, affiliate);
     const content = `
       <h1>${esc(cat.name)}の公式料金比較</h1>
       ${metaStripHtml(site)}
@@ -534,7 +554,8 @@ function build() {
       <h1>${esc(svc.name)}の公式料金</h1>
       ${metaStripHtml(site)}
       ${comparisonTable(plans, affiliate)}
-      ${plans.map((p) => sourceBlock(p, affiliate)).join('')}
+      <h2>公式出典</h2>
+      ${sourcesHtml(plans, affiliate)}
       <h2>5人・年払いの試算</h2>
       <ul class="sample-lines">
       ${plans

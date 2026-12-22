@@ -163,14 +163,71 @@
     );
   }
 
-  function sourceLinks(plan, affiliate) {
+  function offerBadges(plan) {
+    if (!Engine.offerBadgesHtml) return '';
+    return Engine.offerBadgesHtml(plan, esc);
+  }
+
+  function uniqueOfficialUrls(plans) {
+    const seen = {};
+    const urls = [];
+    for (let i = 0; i < plans.length; i += 1) {
+      const url = plans[i] && plans[i].pricingUrl;
+      if (!url || seen[url]) continue;
+      seen[url] = true;
+      urls.push(plans[i]);
+    }
+    return urls;
+  }
+
+  function officialNotes(plans) {
+    return uniqueOfficialUrls(plans)
+      .map((plan) => {
+        return (
+          '<p class="note">出典: ' +
+          esc(plan.name) +
+          ' 公式料金ページ（確認日: ' +
+          esc(plan.checkedAt) +
+          '） <a href="' +
+          esc(plan.pricingUrl) +
+          '" rel="noopener noreferrer">' +
+          esc(plan.pricingUrl) +
+          '</a></p>'
+        );
+      })
+      .join('');
+  }
+
+  function ctaLabelHtml(label) {
+    const text = String(label || '');
+    const suffixes = ['（PR・広告）', '（PR）'];
+    for (let i = 0; i < suffixes.length; i += 1) {
+      const suffix = suffixes[i];
+      if (text.slice(-suffix.length) === suffix) {
+        return (
+          '<span class="cta-label">' +
+          esc(text.slice(0, -suffix.length)) +
+          '<span class="cta-pr">' +
+          esc(suffix) +
+          '</span></span>'
+        );
+      }
+    }
+    return '<span class="cta-label">' + esc(text) + '</span>';
+  }
+
+  function sourceLinks(plan, affiliate, plans) {
+    const groupPlans = plans && plans.length ? plans : [plan];
     const link = Engine.officialHref(plan, affiliate);
+    const name = plan && plan.name ? plan.name : '';
     if (link.sponsored) {
       const wiz = isFreeeWizOffer(plan, link);
       const rel = isA8Link(link)
         ? 'noopener noreferrer nofollow sponsored'
         : 'sponsored noopener noreferrer';
-      const label = wiz ? '申込ページを見る（PR・広告）' : '公式サイトを見る（PR・広告）';
+      const label = wiz
+        ? name + 'の申込ページを見る（PR・広告）'
+        : name + 'の公式サイトを見る（PR・広告）';
       const wizNote = wiz
         ? '<p class="note affiliate-note">この広告リンクは株式会社Wizの申込導線です。料金・契約条件は公式料金ページで確認してください。</p>'
         : '';
@@ -180,28 +237,41 @@
         '" rel="' +
         rel +
         '" referrerpolicy="no-referrer-when-downgrade">' +
-        label +
+        ctaLabelHtml(label) +
         '</a>' +
         impressionPixel(link) +
         '</p>' +
         wizNote +
-        '<p class="note">出典: 公式料金ページ（確認日: ' +
-        esc(plan.checkedAt) +
-        '） <a href="' +
-        esc(plan.pricingUrl) +
-        '" rel="noopener noreferrer">' +
-        esc(plan.pricingUrl) +
-        '</a></p></div>'
+        officialNotes(groupPlans) +
+        '</div>'
       );
     }
+    const officialLabel = name ? name + 'の公式サイトを見る' : '公式サイトを見る';
     return (
       '<div class="source-links"><p><a class="btn btn-ghost" href="' +
       esc(plan.pricingUrl) +
-      '" rel="noopener noreferrer">公式サイトを見る</a></p>' +
-      '<p class="note">公式料金ページ（確認日: ' +
-      esc(plan.checkedAt) +
-      '）</p></div>'
+      '" rel="noopener noreferrer">' +
+      esc(officialLabel) +
+      '</a></p>' +
+      officialNotes(groupPlans) +
+      '</div>'
     );
+  }
+
+  function groupRowsByService(rows, data) {
+    const groups = [];
+    const map = {};
+    for (let i = 0; i < rows.length; i += 1) {
+      const row = rows[i];
+      const plan = data.plans.find((p) => p.id === row.planId);
+      if (!plan) continue;
+      if (!map[plan.serviceId]) {
+        map[plan.serviceId] = { serviceId: plan.serviceId, name: plan.name, plan: plan, items: [] };
+        groups.push(map[plan.serviceId]);
+      }
+      map[plan.serviceId].items.push({ row: row, plan: plan });
+    }
+    return groups;
   }
 
   function audienceLabel(value) {
@@ -283,30 +353,48 @@
       if (!rows.length) {
         html += '<p class="note">該当するプランはありません。</p>';
       }
-      for (const row of rows) {
-        const plan = data.plans.find((p) => p.id === row.planId);
-        html += '<article class="sim-card" data-plan-id="' + esc(row.planId) + '" data-cat="' + esc(cat) + '">';
-        html += '<div class="sim-card__main">';
-        html += '<h4>' + esc(row.name) + ' ／ ' + esc(row.plan) + '</h4>';
-        if (row.status === 'priced') {
-          html +=
-            '<p class="price' +
-            (row.tax === 'included' ? ' tax-included' : '') +
-            '">月額 ' +
-            esc(row.displayMonthly) +
-            ' ／ 年額 ' +
-            esc(row.displayAnnual) +
-            '</p>';
-        } else {
-          html += '<p class="price">' + esc(row.displayMonthly) + '</p>';
+      const groups = groupRowsByService(rows, data);
+      for (const group of groups) {
+        html +=
+          '<article class="sim-card sim-service" data-service-id="' +
+          esc(group.serviceId) +
+          '" data-cat="' +
+          esc(cat) +
+          '">';
+        html += '<h4>' + esc(group.name) + '</h4>';
+        for (const item of group.items) {
+          const row = item.row;
+          const plan = item.plan;
+          html += '<div class="sim-plan" data-plan-id="' + esc(row.planId) + '">';
+          html += '<p class="sim-plan-name">' + esc(row.plan) + '</p>';
+          html += offerBadges(plan);
+          if (row.status === 'priced') {
+            html +=
+              '<p class="price' +
+              (row.tax === 'included' ? ' tax-included' : '') +
+              '">月額 ' +
+              esc(row.displayMonthly) +
+              ' ／ 年額 ' +
+              esc(row.displayAnnual) +
+              '</p>';
+          } else {
+            html += '<p class="price">' + esc(row.displayMonthly) + '</p>';
+          }
+          html += '<p class="note">税区分: ' + esc(row.taxLabel) + '</p>';
+          if (row.notes && row.notes.length) {
+            const notes = row.notes
+              .filter((n) => n !== row.displayMonthly)
+              .filter((n) => n.indexOf('公式にキャンペーン記載あり') !== 0)
+              .slice(0, 3);
+            if (notes.length) html += '<p class="note">' + esc(notes.join(' / ')) + '</p>';
+          }
+          html += '</div>';
         }
-        html += '</div>';
-        html += sourceLinks(plan, affiliate);
-        html += '<p class="note">税区分: ' + esc(row.taxLabel) + '</p>';
-        if (row.notes && row.notes.length) {
-          const notes = row.notes.filter((n) => n !== row.displayMonthly).slice(0, 3);
-          if (notes.length) html += '<p class="note">' + esc(notes.join(' / ')) + '</p>';
-        }
+        html += sourceLinks(
+          group.plan,
+          affiliate,
+          group.items.map((item) => item.plan),
+        );
         html += '</article>';
       }
       html += '</div>';

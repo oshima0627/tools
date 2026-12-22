@@ -13,6 +13,9 @@
 - スロットに値を入れる場合は `https://` のURL文字列、または `{ "url", "asp", "verifiedAt" または "checkedAt", "impressionUrl"? }`。`http://`、プレースホルダ、未確定値はビルドとテストで拒否する
 - `impressionUrl` は任意。設定するときは `https://` かつプレースホルダ禁止
 - ASPリンクがあるときは、CTA（広告/PR表記、`referrerpolicy="no-referrer-when-downgrade"`）と公式料金ページの出典を分けて出す。もしもアフィリエイトは `rel="sponsored noopener noreferrer"`、A8.net は `rel="noopener noreferrer nofollow sponsored"` を付ける。`impressionUrl` があるときは 1×1 の計測 `img` を併設する。もしもは `style="border:none;"`、A8.net は `border="0"`。比較表・シミュレーター・個別ページ・分野ページも同じ規則に従う
+- CTA文言にはサービス名を入れる。公式サイトへ誘導するリンクは「（サービス名）の公式サイトを見る（PR・広告）」、freee会計のWiz申込は「（サービス名）の申込ページを見る（PR・広告）」とする
+- シミュレーター結果と比較カードはサービス単位にまとめ、同一サービスのPRボタンをプランごとに繰り返さない。公式出典欄もサービス単位とし、サービス名・公式料金URL・PR導線を1組で出す
+- 公式のお得情報は `pricing-data.json` の `campaign` / `freeTrial` / `freePlan` だけを表示層でバッジ化する。料金JSONは改変しない。キャンペーン価格は試算に使わない
 - A8.net の Site ID 002 リンク（`mf-cloud-corp` / `mf-cloud-ind` / `freee-accounting-corp` / `freee-accounting-ind`）は URL と `a8mat` を改変しない。freee会計は株式会社Wiz 経由のため、CTA を「申込ページ」とし、公式サイトと誤認させない注記を付ける
 - Amazonアソシエイトは `site/data/amazon-associates.json` に Tracking ID `nexeedtools-22` と必須開示文を置く。リンクは `https://www.amazon.co.jp/s?k=<検索語>&tag=nexeedtools-22` の検索URLだけを使い、ASIN や静的価格は置かない
 
