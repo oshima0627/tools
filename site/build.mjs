@@ -17,6 +17,14 @@ import {
   tableSourceCellHtml,
   validateAffiliateLinks,
 } from './lib/affiliate.mjs';
+import {
+  amazonDisclosureHtml,
+  amazonSectionHtml,
+  categoryKeyForService,
+  homeFeaturedItems,
+  itemsForCategory,
+  validateAmazonAssociates,
+} from './lib/amazon.mjs';
 
 const ROOT = import.meta.dirname;
 const DIST = path.join(ROOT, 'dist');
@@ -162,6 +170,7 @@ function layout(site, page, assets = ASSETS) {
     .replaceAll('{{breadcrumb}}', page.breadcrumb || '')
     .replaceAll('{{content}}', page.content)
     .replaceAll('{{disclaimer}}', esc(site.disclaimer))
+    .replaceAll('{{amazonDisclosure}}', esc(site.amazonDisclosure || ''))
     .replaceAll('{{analytics}}', analyticsBeaconHtml(site, esc))
     .replaceAll('{{year}}', '2026')
     .replaceAll('{{cssV}}', assets.css);
@@ -180,6 +189,7 @@ function legalNotesHtml(site) {
     <p>${esc(site.prLabel)}</p>
     <p>料金確認日: ${esc(site.checkedAt)}。${esc(site.disclaimer)}</p>
     <p>公式が税抜と記載している料金は、消費税10%を加えた税込金額です。公式税抜の金額は各金額の注記に残しています。公式が税込の料金は、その金額のままです。公式ページに税区分の記載がない料金は金額を変えず、「公式ページに税区分記載なし」と示します。</p>
+    ${amazonDisclosureHtml(site.amazonDisclosure, esc)}
   </aside>`;
 }
 
@@ -378,10 +388,13 @@ function build() {
   const site = readJson(path.join(ROOT, 'content/site.json'));
   const data = readJson(path.join(ROOT, 'data/pricing-data.json'));
   const affiliate = readJson(path.join(ROOT, 'data/affiliate-links.json'));
+  const amazon = readJson(path.join(ROOT, 'data/amazon-associates.json'));
   const privacyRaw = fs.readFileSync(path.join(ROOT, 'content/pages/privacy.md'), 'utf8');
   site.origin = site.origin || ORIGIN_FALLBACK;
+  site.amazonDisclosure = amazon.disclosure;
   assertPricing(data);
   validateAffiliateLinks(affiliate, data);
+  validateAmazonAssociates(amazon, site);
   const analyticsIssue = analyticsPrivacyIssue(site, privacyRaw);
   if (analyticsIssue) throw new Error(analyticsIssue);
   analyticsBeaconHtml(site, esc);
@@ -422,6 +435,7 @@ function build() {
     ${legalNotesHtml(site)}
     <h2>4分野の公式料金</h2>
     ${categoryCards(site)}
+    ${amazonSectionHtml(homeFeaturedItems(amazon), amazon, esc)}
     ${consultCta(site)}
   `;
   writeFile(
@@ -453,6 +467,7 @@ function build() {
       <h2>公式出典</h2>
       ${sources}
       ${legalNotesHtml(site)}
+      ${amazonSectionHtml(itemsForCategory(amazon, cat.slug), amazon, esc)}
       ${consultCta(site)}
     `;
     const pagePath = `/${cat.slug}/`;
@@ -530,6 +545,7 @@ function build() {
         .join('')}
       </ul>
       ${legalNotesHtml(site)}
+      ${amazonSectionHtml(itemsForCategory(amazon, categoryKeyForService(site, svc.category)), amazon, esc)}
       ${consultCta(site)}
     `;
     const pagePath = `/tools/${svc.serviceId}/`;

@@ -1,0 +1,94 @@
+{
+  "trackingId": "nexeedtools-22",
+  "disclosure": "Amazonのアソシエイトとして、業務ツール見積もり帳は適格販売により収入を得ています。",
+  "sectionTitle": "導入・運用の準備に役立つ関連アイテム（PR・Amazon）",
+  "buttonLabel": "Amazonで探す",
+  "homeFeatured": [
+    { "category": "accounting", "index": 0 },
+    { "category": "attendance", "index": 0 },
+    { "category": "chat-groupware", "index": 0 },
+    { "category": "invoice-expense", "index": 1 }
+  ],
+  "categories": {
+    "accounting": [
+      {
+        "title": "領収書・請求書スキャナー（ScanSnap 等）",
+        "query": "領収書 スキャナー 経理",
+        "description": "領収書や請求書の読み取りに使うスキャナーを、Amazon.co.jpの検索結果から探せます。",
+        "buttonLabel": "Amazonで探す"
+      },
+      {
+        "title": "確定申告・クラウド会計の実務書籍",
+        "query": "クラウド会計 確定申告 本",
+        "description": "クラウド会計や確定申告の実務を扱う書籍を探せます。",
+        "buttonLabel": "Amazonで探す"
+      },
+      {
+        "title": "レシート・帳簿のファイリング用品",
+        "query": "領収書 ファイル 保管 経理",
+        "description": "レシートや帳簿を保管するファイルなどの用品を探せます。",
+        "buttonLabel": "Amazonで探す"
+      }
+    ],
+    "invoice-expense": [
+      {
+        "title": "ドキュメントスキャナー（電子帳簿保存対応）",
+        "query": "ドキュメントスキャナー 電子帳簿保存",
+        "description": "書類の電子保存に使うドキュメントスキャナーを探せます。",
+        "buttonLabel": "Amazonで探す"
+      },
+      {
+        "title": "インボイス制度・電子帳簿保存法の実務書",
+        "query": "インボイス 電子帳簿保存法 実務 本",
+        "description": "インボイス制度や電子帳簿保存法の実務書を探せます。",
+        "buttonLabel": "Amazonで探す"
+      },
+      {
+        "title": "請求書・領収書整理ファイル",
+        "query": "請求書 ファイル 整理",
+        "description": "請求書や領収書を整理するファイルを探せます。",
+        "buttonLabel": "Amazonで探す"
+      }
+    ],
+    "attendance": [
+      {
+        "title": "ICカードリーダー（FeliCa/打刻用）",
+        "query": "ICカードリーダー FeliCa パソリ",
+        "description": "FeliCa対応のICカードリーダーを探せます。",
+        "buttonLabel": "Amazonで探す"
+      },
+      {
+        "title": "店舗・オフィス打刻用タブレットスタンド",
+        "query": "タブレットスタンド 卓上 店舗",
+        "description": "店舗やオフィスで打刻用に使うタブレットスタンドを探せます。",
+        "buttonLabel": "Amazonで探す"
+      },
+      {
+        "title": "勤怠管理・労務実務の解説書",
+        "query": "勤怠管理 労務 実務 本",
+        "description": "勤怠管理や労務の実務を扱う解説書を探せます。",
+        "buttonLabel": "Amazonで探す"
+      }
+    ],
+    "chat-groupware": [
+      {
+        "title": "Web会議用スピーカーフォン・ヘッドセット",
+        "query": "Web会議 スピーカーフォン ヘッドセット",
+        "description": "Web会議向けのスピーカーフォンやヘッドセットを探せます。",
+        "buttonLabel": "Amazonで探す"
+      },
+      {
+        "title": "オンライン会議用Webカメラ",
+        "query": "Webカメラ オンライン会議",
+        "description": "オンライン会議向けのWebカメラを探せます。",
+        "buttonLabel": "Amazonで探す"
+      },
+      {
+        "title": "情報セキュリティ・社内IT運用の実務書",
+        "query": "中小企業 情報セキュリティ IT運用 本",
+        "description": "中小企業の情報セキュリティや社内IT運用の実務書を探せます。",
+        "buttonLabel": "Amazonで探す"
+      }
+    ]
+  }
+}
