@@ -1,10 +1,30 @@
 {
   "note": "ASP提携後に登録する任意スロット。null のあいだは公式料金ページへ誘導する。値を入れる場合は https:// のURL文字列、または {url, asp, verifiedAt または checkedAt, impressionUrl?}。impressionUrl は任意で、設定時は https:// かつプレースホルダ禁止。報酬単価は未確認のため記載しない。",
   "links": {
-    "freee-accounting-corp": null,
-    "freee-accounting-ind": null,
-    "mf-cloud-corp": null,
-    "mf-cloud-ind": null,
+    "freee-accounting-corp": {
+      "url": "https://px.a8.net/svt/ejp?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y",
+      "impressionUrl": "https://www11.a8.net/0.gif?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y",
+      "asp": "a8",
+      "verifiedAt": "2026-12-22"
+    },
+    "freee-accounting-ind": {
+      "url": "https://px.a8.net/svt/ejp?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y",
+      "impressionUrl": "https://www11.a8.net/0.gif?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y",
+      "asp": "a8",
+      "verifiedAt": "2026-12-22"
+    },
+    "mf-cloud-corp": {
+      "url": "https://px.a8.net/svt/ejp?a8mat=4BIWSN+D2CHGA+4JGQ+5YJRM",
+      "impressionUrl": "https://www12.a8.net/0.gif?a8mat=4BIWSN+D2CHGA+4JGQ+5YJRM",
+      "asp": "a8",
+      "verifiedAt": "2026-12-22"
+    },
+    "mf-cloud-ind": {
+      "url": "https://px.a8.net/svt/ejp?a8mat=4BIWSN+D4Q7VE+4JGQ+BX3J6",
+      "impressionUrl": "https://www10.a8.net/0.gif?a8mat=4BIWSN+D4Q7VE+4JGQ+BX3J6",
+      "asp": "a8",
+      "verifiedAt": "2026-12-22"
+    },
     "yayoi-kaikei-next": {
       "url": "https://af.moshimo.com/af/c/click?a_id=6008347&p_id=914&pc_id=1138&pl_id=14185",
       "impressionUrl": "https://i.moshimo.com/af/i/impression?a_id=6008347&p_id=914&pc_id=1138&pl_id=14185",

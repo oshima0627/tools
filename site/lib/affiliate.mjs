@@ -6,9 +6,101 @@
 import { officialHref } from './engine.mjs';
 
 export const EXPECTED_SLOT_COUNT = 24;
+export const MOSHIMO_REL = 'sponsored noopener noreferrer';
+export const A8_REL = 'noopener noreferrer nofollow sponsored';
+export const A8_REFERRER_POLICY = 'no-referrer-when-downgrade';
+
+/** Site ID 002 で取得した A8.net リンク。URL と a8mat は改変しない。 */
+export const A8_REGISTERED_LINKS = {
+  'mf-cloud-corp': {
+    url: 'https://px.a8.net/svt/ejp?a8mat=4BIWSN+D2CHGA+4JGQ+5YJRM',
+    impressionUrl: 'https://www12.a8.net/0.gif?a8mat=4BIWSN+D2CHGA+4JGQ+5YJRM',
+    asp: 'a8',
+    verifiedAt: '2026-12-22',
+  },
+  'mf-cloud-ind': {
+    url: 'https://px.a8.net/svt/ejp?a8mat=4BIWSN+D4Q7VE+4JGQ+BX3J6',
+    impressionUrl: 'https://www10.a8.net/0.gif?a8mat=4BIWSN+D4Q7VE+4JGQ+BX3J6',
+    asp: 'a8',
+    verifiedAt: '2026-12-22',
+  },
+  'freee-accounting-corp': {
+    url: 'https://px.a8.net/svt/ejp?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y',
+    impressionUrl: 'https://www11.a8.net/0.gif?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y',
+    asp: 'a8',
+    verifiedAt: '2026-12-22',
+  },
+  'freee-accounting-ind': {
+    url: 'https://px.a8.net/svt/ejp?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y',
+    impressionUrl: 'https://www11.a8.net/0.gif?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y',
+    asp: 'a8',
+    verifiedAt: '2026-12-22',
+  },
+};
+
+export const FREEE_WIZ_SERVICE_IDS = new Set(['freee-accounting-corp', 'freee-accounting-ind']);
+export const FREEE_WIZ_NOTE =
+  'この広告リンクは株式会社Wizの申込導線です。料金・契約条件は公式料金ページで確認してください。';
+export const FREEE_WIZ_TABLE_NOTE = '株式会社Wiz経由の申込導線';
 
 const PLACEHOLDER_RE =
   /example\.(com|org|net)|localhost|127\.0\.0\.1|placeholder|TODO|FIXME|YOUR[_-]?URL|REPLACE[_-]?ME|未確定|dummy-url|xxx\.xxx|changeme/i;
+
+const A8_CLICK_RE = /^https:\/\/px\.a8\.net\/svt\/ejp\?a8mat=[A-Za-z0-9+]+$/;
+const A8_IMPRESSION_RE = /^https:\/\/www\d+\.a8\.net\/0\.gif\?a8mat=[A-Za-z0-9+]+$/;
+
+export function isA8Asp(asp) {
+  const value = String(asp ?? '')
+    .trim()
+    .toLowerCase();
+  return value === 'a8' || value === 'a8.net';
+}
+
+export function isA8ClickUrl(href) {
+  return typeof href === 'string' && A8_CLICK_RE.test(href);
+}
+
+export function isA8ImpressionUrl(href) {
+  return typeof href === 'string' && A8_IMPRESSION_RE.test(href);
+}
+
+export function isA8Link(link) {
+  if (!link) return false;
+  return isA8Asp(link.asp) || isA8ClickUrl(link.href) || isA8ImpressionUrl(link.impressionUrl);
+}
+
+export function sponsoredRel(link) {
+  return isA8Link(link) ? A8_REL : MOSHIMO_REL;
+}
+
+export function isFreeeWizOffer(plan, link) {
+  return Boolean(plan && FREEE_WIZ_SERVICE_IDS.has(plan.serviceId) && isA8Link(link));
+}
+
+export function affiliateCtaCopy(plan, link) {
+  if (isFreeeWizOffer(plan, link)) {
+    return {
+      sourceLabel: '申込ページを見る（PR・広告）',
+      tableLabel: '申込ページ（PR）',
+      sourceNote: FREEE_WIZ_NOTE,
+      tableNote: FREEE_WIZ_TABLE_NOTE,
+    };
+  }
+  return {
+    sourceLabel: '公式サイトを見る（PR・広告）',
+    tableLabel: '公式サイト（PR）',
+    sourceNote: '',
+    tableNote: '',
+  };
+}
+
+function a8matOf(href) {
+  try {
+    return new URL(href).searchParams.get('a8mat');
+  } catch {
+    return null;
+  }
+}
 
 export function isIsoDate(value) {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
@@ -74,15 +166,49 @@ function validateSlot(slot, label) {
   } else if (slot.impressionUrl === '') {
     throw new Error(`${label}: impressionUrl が空です`);
   }
+  if (String(slot.asp).trim().toLowerCase() === 'a8') {
+    if (!isA8ClickUrl(slot.url)) {
+      throw new Error(`${label}: A8.net の遷移URL形式が不正です`);
+    }
+    if (!slot.impressionUrl) {
+      throw new Error(`${label}: A8.net は impressionUrl が必要です`);
+    }
+    if (!isA8ImpressionUrl(slot.impressionUrl)) {
+      throw new Error(`${label}: A8.net の impressionUrl 形式が不正です`);
+    }
+    if (a8matOf(slot.url) !== a8matOf(slot.impressionUrl)) {
+      throw new Error(`${label}: A8.net の a8mat が遷移URLと impressionUrl で一致しません`);
+    }
+  }
 }
 
-export function impressionPixelHtml(impressionUrl, esc) {
+function assertRegisteredA8Slot(id, slot) {
+  const expected = A8_REGISTERED_LINKS[id];
+  if (!expected) return;
+  if (slot == null) {
+    throw new Error(`${id}: A8.net 提携リンクが未登録です`);
+  }
+  if (typeof slot !== 'object' || Array.isArray(slot)) {
+    throw new Error(`${id}: A8.net スロットは登録済みオブジェクトである必要があります`);
+  }
+  for (const key of ['url', 'impressionUrl', 'asp', 'verifiedAt']) {
+    if (slot[key] !== expected[key]) {
+      throw new Error(`${id}: A8.net の ${key} が登録値と一致しません`);
+    }
+  }
+}
+
+export function impressionPixelHtml(impressionUrl, esc, link = null) {
   if (!impressionUrl) return '';
+  if (isA8Link(link) || isA8ImpressionUrl(impressionUrl)) {
+    return `<img src="${esc(impressionUrl)}" width="1" height="1" border="0" alt="">`;
+  }
   return `<img src="${esc(impressionUrl)}" width="1" height="1" style="border:none;" loading="lazy" alt="">`;
 }
 
-export function sponsoredAnchorHtml(href, label, esc) {
-  return `<a class="btn btn-cta" href="${esc(href)}" rel="sponsored noopener noreferrer" referrerpolicy="no-referrer-when-downgrade">${label}</a>`;
+export function sponsoredAnchorHtml(href, label, esc, link = null) {
+  const rel = sponsoredRel(link || { href });
+  return `<a class="btn btn-cta" href="${esc(href)}" rel="${rel}" referrerpolicy="${A8_REFERRER_POLICY}">${label}</a>`;
 }
 
 export function expectedServiceIds(pricingData) {
@@ -108,6 +234,7 @@ export function validateAffiliateLinks(affiliate, pricingData) {
       throw new Error(`affiliate-links.json にスロットがありません: ${id}`);
     }
     validateSlot(affiliate.links[id], id);
+    assertRegisteredA8Slot(id, affiliate.links[id]);
   }
   for (const id of keys) {
     if (!expected.includes(id)) {
@@ -122,7 +249,9 @@ export function sourceBlockHtml(plan, affiliate, esc, staleHtml = '') {
   if (!link.sponsored) {
     return `${staleHtml}${official}`;
   }
-  return `${staleHtml}<p class="affiliate-cta">${sponsoredAnchorHtml(link.href, '公式サイトを見る（PR・広告）', esc)}${impressionPixelHtml(link.impressionUrl, esc)}</p>${official}`;
+  const copy = affiliateCtaCopy(plan, link);
+  const note = copy.sourceNote ? `<p class="note affiliate-note">${esc(copy.sourceNote)}</p>` : '';
+  return `${staleHtml}<p class="affiliate-cta">${sponsoredAnchorHtml(link.href, copy.sourceLabel, esc, link)}${impressionPixelHtml(link.impressionUrl, esc, link)}</p>${note}${official}`;
 }
 
 export function tableSourceCellHtml(plan, affiliate, esc) {
@@ -131,7 +260,9 @@ export function tableSourceCellHtml(plan, affiliate, esc) {
   if (!link.sponsored) {
     return `<a class="btn btn-ghost" href="${esc(plan.pricingUrl)}" rel="noopener noreferrer">公式</a><br>${checked}`;
   }
-  return `<span class="source-ad">${sponsoredAnchorHtml(link.href, '公式サイト（PR）', esc)} <span class="muted">広告</span></span>${impressionPixelHtml(link.impressionUrl, esc)}<br><a href="${esc(plan.pricingUrl)}" rel="noopener noreferrer">公式料金</a><br>${checked}`;
+  const copy = affiliateCtaCopy(plan, link);
+  const note = copy.tableNote ? `<br><span class="note">${esc(copy.tableNote)}</span>` : '';
+  return `<span class="source-ad">${sponsoredAnchorHtml(link.href, copy.tableLabel, esc, link)} <span class="muted">広告</span></span>${impressionPixelHtml(link.impressionUrl, esc, link)}${note}<br><a href="${esc(plan.pricingUrl)}" rel="noopener noreferrer">公式料金</a><br>${checked}`;
 }
 
 export function analyticsToken(site) {

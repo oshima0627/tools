@@ -89,7 +89,11 @@ test('シミュレーターJSは条件ヘッダー・コピー・人数同期を
   assert.match(js, /headcount-range/);
   assert.match(js, /referrerpolicy="no-referrer-when-downgrade"/);
   assert.match(js, /公式サイトを見る（PR・広告）/);
+  assert.match(js, /申込ページを見る（PR・広告）/);
   assert.match(js, /公式サイトを見る/);
   assert.match(js, /impressionUrl/);
-  assert.match(js, /rel="sponsored noopener noreferrer"/);
+  assert.match(js, /sponsored noopener noreferrer/);
+  assert.match(js, /noopener noreferrer nofollow sponsored/);
+  assert.match(js, /border="0"/);
+  assert.match(js, /株式会社Wizの申込導線/);
 });

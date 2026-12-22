@@ -130,11 +130,35 @@
     return data.plans.find((p) => p.id === id);
   }
 
-  function impressionPixel(impressionUrl) {
-    if (!impressionUrl) return '';
+  function isA8Link(link) {
+    if (!link) return false;
+    const asp = String(link.asp || '')
+      .trim()
+      .toLowerCase();
+    if (asp === 'a8' || asp === 'a8.net') return true;
+    if (typeof link.href === 'string' && /^https:\/\/px\.a8\.net\/svt\/ejp\?a8mat=/.test(link.href)) return true;
+    if (typeof link.impressionUrl === 'string' && /^https:\/\/www\d+\.a8\.net\/0\.gif\?a8mat=/.test(link.impressionUrl)) {
+      return true;
+    }
+    return false;
+  }
+
+  function isFreeeWizOffer(plan, link) {
+    return Boolean(
+      plan &&
+        (plan.serviceId === 'freee-accounting-corp' || plan.serviceId === 'freee-accounting-ind') &&
+        isA8Link(link),
+    );
+  }
+
+  function impressionPixel(link) {
+    if (!link || !link.impressionUrl) return '';
+    if (isA8Link(link)) {
+      return '<img src="' + esc(link.impressionUrl) + '" width="1" height="1" border="0" alt="">';
+    }
     return (
       '<img src="' +
-      esc(impressionUrl) +
+      esc(link.impressionUrl) +
       '" width="1" height="1" style="border:none;" loading="lazy" alt="">'
     );
   }
@@ -142,12 +166,25 @@
   function sourceLinks(plan, affiliate) {
     const link = Engine.officialHref(plan, affiliate);
     if (link.sponsored) {
+      const wiz = isFreeeWizOffer(plan, link);
+      const rel = isA8Link(link)
+        ? 'noopener noreferrer nofollow sponsored'
+        : 'sponsored noopener noreferrer';
+      const label = wiz ? '申込ページを見る（PR・広告）' : '公式サイトを見る（PR・広告）';
+      const wizNote = wiz
+        ? '<p class="note affiliate-note">この広告リンクは株式会社Wizの申込導線です。料金・契約条件は公式料金ページで確認してください。</p>'
+        : '';
       return (
         '<div class="source-links"><p><a class="btn btn-cta" href="' +
         esc(link.href) +
-        '" rel="sponsored noopener noreferrer" referrerpolicy="no-referrer-when-downgrade">公式サイトを見る（PR・広告）</a>' +
-        impressionPixel(link.impressionUrl) +
+        '" rel="' +
+        rel +
+        '" referrerpolicy="no-referrer-when-downgrade">' +
+        label +
+        '</a>' +
+        impressionPixel(link) +
         '</p>' +
+        wizNote +
         '<p class="note">出典: 公式料金ページ（確認日: ' +
         esc(plan.checkedAt) +
         '） <a href="' +
