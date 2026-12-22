@@ -30,7 +30,7 @@ npm run clean
 | パス | 内容 |
 |---|---|
 | `data/pricing-data.json` | 公式料金の正。金額・税区分・URLを改変しない |
-| `data/affiliate-links.json` | ASPリンクの任意スロット。`null` のあいだは公式URL。`impressionUrl` があるときは計測用 1×1 画像を出す |
+| `data/affiliate-links.json` | ASPリンクの任意スロット。`null` のあいだは公式URL。`impressionUrl` があるときは計測用 1×1 画像を出す。A8.net は URL と `a8mat` を改変しない |
 | `data/amazon-associates.json` | Amazonアソシエイトの Tracking ID、必須開示文、分野別の Amazon.co.jp 検索リンク |
 | `content/site.json` | サイト設定。`webAnalyticsToken` が空のあいだは解析ビーコンを出さない |
 | `lib/engine.mjs` | 計算モデル（ビルドとテストが使う） |

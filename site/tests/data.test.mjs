@@ -39,7 +39,7 @@ test('プレースホルダや捏造を示す文字列が無い', () => {
   }
 });
 
-test('affiliate-links.json は弥生3サービスのみ登録し、残り21は null', () => {
+test('affiliate-links.json は弥生3サービスともしも、会計4サービスとA8を登録し、残り17は null', () => {
   const affiliate = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../data/affiliate-links.json'), 'utf8'));
   const keys = Object.keys(affiliate.links);
   assert.equal(keys.length, 24);
@@ -61,6 +61,30 @@ test('affiliate-links.json は弥生3サービスのみ登録し、残り21は n
       impressionUrl: 'https://i.moshimo.com/af/i/impression?a_id=6008347&p_id=914&pc_id=1138&pl_id=18404',
       asp: 'moshimo',
       verifiedAt: '2026-12-21',
+    },
+    'mf-cloud-corp': {
+      url: 'https://px.a8.net/svt/ejp?a8mat=4BIWSN+D2CHGA+4JGQ+5YJRM',
+      impressionUrl: 'https://www12.a8.net/0.gif?a8mat=4BIWSN+D2CHGA+4JGQ+5YJRM',
+      asp: 'a8',
+      verifiedAt: '2026-12-22',
+    },
+    'mf-cloud-ind': {
+      url: 'https://px.a8.net/svt/ejp?a8mat=4BIWSN+D4Q7VE+4JGQ+BX3J6',
+      impressionUrl: 'https://www10.a8.net/0.gif?a8mat=4BIWSN+D4Q7VE+4JGQ+BX3J6',
+      asp: 'a8',
+      verifiedAt: '2026-12-22',
+    },
+    'freee-accounting-corp': {
+      url: 'https://px.a8.net/svt/ejp?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y',
+      impressionUrl: 'https://www11.a8.net/0.gif?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y',
+      asp: 'a8',
+      verifiedAt: '2026-12-22',
+    },
+    'freee-accounting-ind': {
+      url: 'https://px.a8.net/svt/ejp?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y',
+      impressionUrl: 'https://www11.a8.net/0.gif?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y',
+      asp: 'a8',
+      verifiedAt: '2026-12-22',
     },
   };
   for (const key of keys) {

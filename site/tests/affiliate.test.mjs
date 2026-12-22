@@ -52,15 +52,15 @@ function cloneAffiliate() {
   return JSON.parse(JSON.stringify(affiliate));
 }
 
-test('弥生3サービスはもしもリンク、残り21スロットは null で検証を通る', () => {
+test('弥生3サービスはもしも、会計4サービスはA8、残り17スロットは null で検証を通る', () => {
   assert.equal(Object.keys(affiliate.links).length, 24);
   for (const [id, expected] of Object.entries(YAYOI_LINKS)) {
     assert.deepEqual(affiliate.links[id], expected, id);
   }
   const filled = Object.entries(affiliate.links).filter(([, v]) => v !== null);
-  assert.equal(filled.length, 3);
+  assert.equal(filled.length, 7);
   const empty = Object.entries(affiliate.links).filter(([, v]) => v === null);
-  assert.equal(empty.length, 21);
+  assert.equal(empty.length, 17);
   validateAffiliateLinks(affiliate, pricing);
 });
 
@@ -104,7 +104,7 @@ test('ASP設定時はCTAと公式出典を分け、表示文言が公式URLの�
   dummy.links.slack = dummyUrl;
   const html = sourceBlockHtml(plan, dummy, esc);
   assert.match(html, /公式サイトを見る（PR・広告）/);
-  assert.match(html, /rel="sponsored noopener noreferrer"/);
+  assert.match(html, /rel="noopener noreferrer nofollow sponsored"/);
   assert.match(html, /referrerpolicy="no-referrer-when-downgrade"/);
   assert.match(html, new RegExp(dummyUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.doesNotMatch(html, /<img /);
@@ -120,7 +120,7 @@ test('比較表セルは ASP 設定時に sponsored と広告表記を付ける'
   assert.match(html, /公式サイト（PR）/);
   assert.match(html, /class="source-ad"/);
   assert.match(html, /広告/);
-  assert.match(html, /rel="sponsored noopener noreferrer"/);
+  assert.match(html, /rel="noopener noreferrer nofollow sponsored"/);
   assert.match(html, /referrerpolicy="no-referrer-when-downgrade"/);
   assert.match(html, /公式料金/);
   const plain = tableSourceCellHtml(plan, affiliate, esc);
@@ -139,11 +139,8 @@ test('impressionUrl があるときは 1×1 計測 img を併設する', () => {
   validateAffiliateLinks(dummy, pricing);
   const source = sourceBlockHtml(plan, dummy, esc);
   const cell = tableSourceCellHtml(plan, dummy, esc);
-  const pixel = impressionPixelHtml(dummyImpression, esc);
-  assert.equal(
-    pixel,
-    `<img src="${dummyImpression}" width="1" height="1" style="border:none;" loading="lazy" alt="">`,
-  );
+  const pixel = impressionPixelHtml(dummyImpression, esc, dummy.links.slack);
+  assert.equal(pixel, `<img src="${dummyImpression}" width="1" height="1" border="0" alt="">`);
   assert.match(source, /referrerpolicy="no-referrer-when-downgrade"/);
   assert.equal(source.includes(pixel), true);
   assert.equal(cell.includes(pixel), true);

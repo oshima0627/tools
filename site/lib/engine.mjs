@@ -620,11 +620,23 @@ export function affiliateSlotImpressionUrl(slot) {
   return href || null;
 }
 
+export function affiliateSlotAsp(slot) {
+  if (!slot || typeof slot !== 'object' || Array.isArray(slot)) return null;
+  if (typeof slot.asp !== 'string') return null;
+  const asp = slot.asp.trim();
+  return asp || null;
+}
+
 export function officialHref(plan, affiliateLinks) {
   const slot = affiliateLinks && affiliateLinks.links ? affiliateLinks.links[plan.serviceId] : null;
   const href = affiliateSlotUrl(slot);
   if (href) {
-    return { href, sponsored: true, impressionUrl: affiliateSlotImpressionUrl(slot) };
+    return {
+      href,
+      sponsored: true,
+      impressionUrl: affiliateSlotImpressionUrl(slot),
+      asp: affiliateSlotAsp(slot),
+    };
   }
-  return { href: plan.pricingUrl, sponsored: false, impressionUrl: null };
+  return { href: plan.pricingUrl, sponsored: false, impressionUrl: null, asp: null };
 }

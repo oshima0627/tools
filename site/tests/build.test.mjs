@@ -174,3 +174,59 @@ test('弥生3サービスのページはもしもリンクと impression 計測�
   assert.equal(published.links['yayoi-kaikei-next'].url, cases[0].click.replaceAll('&amp;', '&'));
   assert.equal(published.links['smaregi-timecard'], null);
 });
+
+test('会計4サービスのページは A8.net リンクと 1×1 計測を出す', () => {
+  const cases = [
+    {
+      file: 'tools/mf-cloud-corp/index.html',
+      click: 'https://px.a8.net/svt/ejp?a8mat=4BIWSN+D2CHGA+4JGQ+5YJRM',
+      impression: 'https://www12.a8.net/0.gif?a8mat=4BIWSN+D2CHGA+4JGQ+5YJRM',
+      cta: '公式サイトを見る（PR・広告）',
+    },
+    {
+      file: 'tools/mf-cloud-ind/index.html',
+      click: 'https://px.a8.net/svt/ejp?a8mat=4BIWSN+D4Q7VE+4JGQ+BX3J6',
+      impression: 'https://www10.a8.net/0.gif?a8mat=4BIWSN+D4Q7VE+4JGQ+BX3J6',
+      cta: '公式サイトを見る（PR・広告）',
+    },
+    {
+      file: 'tools/freee-accounting-corp/index.html',
+      click: 'https://px.a8.net/svt/ejp?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y',
+      impression: 'https://www11.a8.net/0.gif?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y',
+      cta: '申込ページを見る（PR・広告）',
+    },
+    {
+      file: 'tools/freee-accounting-ind/index.html',
+      click: 'https://px.a8.net/svt/ejp?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y',
+      impression: 'https://www11.a8.net/0.gif?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y',
+      cta: '申込ページを見る（PR・広告）',
+    },
+  ];
+  for (const c of cases) {
+    const html = fs.readFileSync(path.join(dist, c.file), 'utf8');
+    assert.equal(html.includes(`href="${c.click}"`), true, c.file);
+    assert.match(html, /rel="noopener noreferrer nofollow sponsored"/, c.file);
+    assert.match(html, /referrerpolicy="no-referrer-when-downgrade"/, c.file);
+    assert.equal(
+      html.includes(`<img src="${c.impression}" width="1" height="1" border="0" alt="">`),
+      true,
+      c.file,
+    );
+    assert.match(html, new RegExp(c.cta), c.file);
+    assert.match(html, /公式料金ページ（確認日: 2026-12-20）/, c.file);
+    assert.match(html, /PR・広告を含む場合があります/, c.file);
+  }
+
+  const accounting = fs.readFileSync(path.join(dist, 'accounting/index.html'), 'utf8');
+  assert.equal(accounting.includes(cases[0].click), true);
+  assert.equal(accounting.includes(cases[1].click), true);
+  assert.equal(accounting.includes(cases[2].click), true);
+  assert.match(accounting, /PR・広告を含む場合があります/);
+  assert.match(accounting, /このページには広告・PRを含む場合があります/);
+  assert.match(accounting, /株式会社Wiz/);
+  assert.doesNotMatch(accounting, /業界最安|絶対おすすめ|キャンペーン価格|補助金/);
+
+  const published = JSON.parse(fs.readFileSync(path.join(dist, 'affiliate-links.json'), 'utf8'));
+  assert.equal(published.links['mf-cloud-corp'].url, cases[0].click);
+  assert.equal(published.links['freee-accounting-corp'].impressionUrl, cases[2].impression);
+});
