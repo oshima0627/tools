@@ -125,7 +125,7 @@ test('OGP image is 1200x630 PNG and cache headers cover static assets', () => {
 
 test('null ASP slots keep official URLs on comparison tables', () => {
   const html = fs.readFileSync(path.join(dist, 'attendance/index.html'), 'utf8');
-  assert.match(html, /href="https:\/\/jobcan\.ne\.jp\/price" rel="noopener noreferrer">公式</);
+  assert.match(html, /href="https:\/\/jobcan\.ne\.jp\/price" rel="noopener noreferrer">ジョブカン勤怠管理の公式</);
   assert.doesNotMatch(html, /rel="sponsored noopener noreferrer"/);
   const source = fs.readFileSync(path.join(dist, 'tools/slack/index.html'), 'utf8');
   assert.match(source, /公式料金ページ（確認日: 2026-12-20）/);
@@ -160,7 +160,7 @@ test('弥生3サービスのページはもしもリンクと impression 計測�
       true,
       c.file,
     );
-    assert.match(html, /公式サイトを見る（PR・広告）/, c.file);
+    assert.match(html, /公式サイトを見る(?:<span class="cta-pr">)?（PR・広告）/, c.file);
     assert.match(html, /公式料金ページ（確認日: 2026-12-20）/, c.file);
   }
 
@@ -181,25 +181,25 @@ test('会計4サービスのページは A8.net リンクと 1×1 計測を出�
       file: 'tools/mf-cloud-corp/index.html',
       click: 'https://px.a8.net/svt/ejp?a8mat=4BIWSN+D2CHGA+4JGQ+5YJRM',
       impression: 'https://www12.a8.net/0.gif?a8mat=4BIWSN+D2CHGA+4JGQ+5YJRM',
-      cta: '公式サイトを見る（PR・広告）',
+      cta: '公式サイトを見る(?:<span class="cta-pr">)?（PR・広告）',
     },
     {
       file: 'tools/mf-cloud-ind/index.html',
       click: 'https://px.a8.net/svt/ejp?a8mat=4BIWSN+D4Q7VE+4JGQ+BX3J6',
       impression: 'https://www10.a8.net/0.gif?a8mat=4BIWSN+D4Q7VE+4JGQ+BX3J6',
-      cta: '公式サイトを見る（PR・広告）',
+      cta: '公式サイトを見る(?:<span class="cta-pr">)?（PR・広告）',
     },
     {
       file: 'tools/freee-accounting-corp/index.html',
       click: 'https://px.a8.net/svt/ejp?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y',
       impression: 'https://www11.a8.net/0.gif?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y',
-      cta: '申込ページを見る（PR・広告）',
+      cta: '申込ページを見る(?:<span class="cta-pr">)?（PR・広告）',
     },
     {
       file: 'tools/freee-accounting-ind/index.html',
       click: 'https://px.a8.net/svt/ejp?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y',
       impression: 'https://www11.a8.net/0.gif?a8mat=4BIWSN+D6IIOQ+3SPO+9FDI8Y',
-      cta: '申込ページを見る（PR・広告）',
+      cta: '申込ページを見る(?:<span class="cta-pr">)?（PR・広告）',
     },
   ];
   for (const c of cases) {

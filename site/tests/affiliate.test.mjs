@@ -103,7 +103,7 @@ test('ASP設定時はCTAと公式出典を分け、表示文言が公式URLの�
   const dummy = cloneAffiliate();
   dummy.links.slack = dummyUrl;
   const html = sourceBlockHtml(plan, dummy, esc);
-  assert.match(html, /公式サイトを見る（PR・広告）/);
+  assert.match(html, /公式サイトを見る(?:<span class="cta-pr">)?（PR・広告）/);
   assert.match(html, /rel="noopener noreferrer nofollow sponsored"/);
   assert.match(html, /referrerpolicy="no-referrer-when-downgrade"/);
   assert.match(html, new RegExp(dummyUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
@@ -117,14 +117,14 @@ test('比較表セルは ASP 設定時に sponsored と広告表記を付ける'
   const dummy = cloneAffiliate();
   dummy.links.slack = dummyUrl;
   const html = tableSourceCellHtml(plan, dummy, esc);
-  assert.match(html, /公式サイト（PR）/);
+  assert.match(html, /公式サイト(?:<span class="cta-pr">)?（PR）/);
   assert.match(html, /class="source-ad"/);
   assert.match(html, /広告/);
   assert.match(html, /rel="noopener noreferrer nofollow sponsored"/);
   assert.match(html, /referrerpolicy="no-referrer-when-downgrade"/);
   assert.match(html, /公式料金/);
   const plain = tableSourceCellHtml(plan, affiliate, esc);
-  assert.match(plain, />公式</);
+  assert.match(plain, />Slackの公式</);
   assert.doesNotMatch(plain, /sponsored/);
 });
 

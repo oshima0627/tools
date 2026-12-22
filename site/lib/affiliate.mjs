@@ -77,18 +77,29 @@ export function isFreeeWizOffer(plan, link) {
   return Boolean(plan && FREEE_WIZ_SERVICE_IDS.has(plan.serviceId) && isA8Link(link));
 }
 
+export function serviceCtaPrefix(plan) {
+  const name = plan && plan.name ? String(plan.name).trim() : '';
+  return name ? `${name}の` : '';
+}
+
+export function officialSiteLabel(plan) {
+  const prefix = serviceCtaPrefix(plan);
+  return prefix ? `${prefix}公式サイトを見る` : '公式サイトを見る';
+}
+
 export function affiliateCtaCopy(plan, link) {
+  const prefix = serviceCtaPrefix(plan);
   if (isFreeeWizOffer(plan, link)) {
     return {
-      sourceLabel: '申込ページを見る（PR・広告）',
-      tableLabel: '申込ページ（PR）',
+      sourceLabel: `${prefix}申込ページを見る（PR・広告）`,
+      tableLabel: `${prefix}申込ページ（PR）`,
       sourceNote: FREEE_WIZ_NOTE,
       tableNote: FREEE_WIZ_TABLE_NOTE,
     };
   }
   return {
-    sourceLabel: '公式サイトを見る（PR・広告）',
-    tableLabel: '公式サイト（PR）',
+    sourceLabel: `${prefix}公式サイトを見る（PR・広告）`,
+    tableLabel: `${prefix}公式サイト（PR）`,
     sourceNote: '',
     tableNote: '',
   };
@@ -206,9 +217,19 @@ export function impressionPixelHtml(impressionUrl, esc, link = null) {
   return `<img src="${esc(impressionUrl)}" width="1" height="1" style="border:none;" loading="lazy" alt="">`;
 }
 
+export function ctaLabelHtml(label, esc) {
+  const text = String(label || '');
+  for (const suffix of ['（PR・広告）', '（PR）']) {
+    if (text.endsWith(suffix)) {
+      return `<span class="cta-label">${esc(text.slice(0, -suffix.length))}<span class="cta-pr">${esc(suffix)}</span></span>`;
+    }
+  }
+  return `<span class="cta-label">${esc(text)}</span>`;
+}
+
 export function sponsoredAnchorHtml(href, label, esc, link = null) {
   const rel = sponsoredRel(link || { href });
-  return `<a class="btn btn-cta" href="${esc(href)}" rel="${rel}" referrerpolicy="${A8_REFERRER_POLICY}">${label}</a>`;
+  return `<a class="btn btn-cta" href="${esc(href)}" rel="${rel}" referrerpolicy="${A8_REFERRER_POLICY}">${ctaLabelHtml(label, esc)}</a>`;
 }
 
 export function expectedServiceIds(pricingData) {
@@ -243,22 +264,49 @@ export function validateAffiliateLinks(affiliate, pricingData) {
   }
 }
 
+function officialSourceBoxHtml(plan, esc, url = plan.pricingUrl) {
+  return `<p class="source-box"><strong class="source-service">${esc(plan.name)}</strong><br>公式料金ページ（確認日: ${esc(plan.checkedAt)}）: <a href="${esc(url)}" rel="noopener noreferrer">${esc(url)}</a></p>`;
+}
+
 export function sourceBlockHtml(plan, affiliate, esc, staleHtml = '') {
   const link = officialHref(plan, affiliate);
-  const official = `<p class="source-box">公式料金ページ（確認日: ${esc(plan.checkedAt)}）: <a href="${esc(plan.pricingUrl)}" rel="noopener noreferrer">${esc(plan.pricingUrl)}</a></p>`;
+  const official = officialSourceBoxHtml(plan, esc);
   if (!link.sponsored) {
-    return `${staleHtml}${official}`;
+    return `${staleHtml}<article class="source-item"><h3 class="source-item__name">${esc(plan.name)}</h3>${official}</article>`;
   }
   const copy = affiliateCtaCopy(plan, link);
   const note = copy.sourceNote ? `<p class="note affiliate-note">${esc(copy.sourceNote)}</p>` : '';
-  return `${staleHtml}<p class="affiliate-cta">${sponsoredAnchorHtml(link.href, copy.sourceLabel, esc, link)}${impressionPixelHtml(link.impressionUrl, esc, link)}</p>${note}${official}`;
+  return `${staleHtml}<article class="source-item"><h3 class="source-item__name">${esc(plan.name)}</h3><p class="affiliate-cta">${sponsoredAnchorHtml(link.href, copy.sourceLabel, esc, link)}${impressionPixelHtml(link.impressionUrl, esc, link)}</p>${note}${official}</article>`;
+}
+
+export function sourceGroupHtml(group, affiliate, esc, staleHtml = '') {
+  const plans = group && group.plans ? group.plans : [];
+  if (!plans.length) return '';
+  const plan = plans[0];
+  const link = officialHref(plan, affiliate);
+  const seen = new Set();
+  const official = plans
+    .filter((item) => {
+      if (seen.has(item.pricingUrl)) return false;
+      seen.add(item.pricingUrl);
+      return true;
+    })
+    .map((item) => officialSourceBoxHtml(item, esc))
+    .join('');
+  const name = group.name || plan.name;
+  if (!link.sponsored) {
+    return `${staleHtml}<article class="source-item" data-service-id="${esc(plan.serviceId)}"><h3 class="source-item__name">${esc(name)}</h3>${official}</article>`;
+  }
+  const copy = affiliateCtaCopy(plan, link);
+  const note = copy.sourceNote ? `<p class="note affiliate-note">${esc(copy.sourceNote)}</p>` : '';
+  return `${staleHtml}<article class="source-item" data-service-id="${esc(plan.serviceId)}"><h3 class="source-item__name">${esc(name)}</h3><p class="affiliate-cta">${sponsoredAnchorHtml(link.href, copy.sourceLabel, esc, link)}${impressionPixelHtml(link.impressionUrl, esc, link)}</p>${note}${official}</article>`;
 }
 
 export function tableSourceCellHtml(plan, affiliate, esc) {
   const link = officialHref(plan, affiliate);
   const checked = `<span class="note">確認日<br>${esc(plan.checkedAt)}</span>`;
   if (!link.sponsored) {
-    return `<a class="btn btn-ghost" href="${esc(plan.pricingUrl)}" rel="noopener noreferrer">公式</a><br>${checked}`;
+    return `<a class="btn btn-ghost" href="${esc(plan.pricingUrl)}" rel="noopener noreferrer">${esc(plan.name)}の公式</a><br>${checked}`;
   }
   const copy = affiliateCtaCopy(plan, link);
   const note = copy.tableNote ? `<br><span class="note">${esc(copy.tableNote)}</span>` : '';

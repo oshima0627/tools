@@ -63,8 +63,11 @@ test('比較ページは表と縦積みカードの両方を出し、公式出�
   assert.match(html, /class="table-wrap"/);
   assert.match(html, /class="compare-cards"/);
   assert.match(html, /class="compare-card"/);
+  assert.match(html, /class="compare-service"/);
   assert.match(html, /公式料金ページ（確認日: 2026-12-20）|確認日: 2026-12-20/);
-  assert.match(html, /公式サイトを見る（PR・広告）|公式サイト（PR）/);
+  assert.match(html, /公式サイトを見る(?:<span class="cta-pr">)?（PR・広告）|公式サイト(?:<span class="cta-pr">)?（PR）/);
+  assert.match(html, /マネーフォワード クラウド（法人・共通プラン）の公式サイト/);
+  assert.match(html, /freee会計（法人）の申込ページ/);
 });
 
 test('スタイルは指定のミニマル配色と桁揃えを使う', () => {
@@ -76,7 +79,9 @@ test('スタイルは指定のミニマル配色と桁揃えを使う', () => {
   assert.match(css, /font-variant-numeric:\s*tabular-nums/);
   assert.match(css, /@media \(max-width: 768px\)/);
   assert.match(css, /@media \(max-width: 960px\)/);
-  assert.match(css, /\.compare-cards \{ display: grid; \}/);
+  assert.match(css, /\.compare-cards \{ display: grid;/);
+  assert.match(css, /\.offer-badge--campaign/);
+  assert.match(css, /\.source-item/);
   assert.doesNotMatch(css, /border-left:\s*8px/);
 });
 
@@ -91,6 +96,10 @@ test('シミュレーターJSは条件ヘッダー・コピー・人数同期を
   assert.match(js, /公式サイトを見る（PR・広告）/);
   assert.match(js, /申込ページを見る（PR・広告）/);
   assert.match(js, /公式サイトを見る/);
+  assert.match(js, /offerBadgesHtml/);
+  assert.match(js, /sim-service/);
+  assert.match(js, /の公式サイトを見る（PR・広告）/);
+  assert.match(js, /の申込ページを見る（PR・広告）/);
   assert.match(js, /impressionUrl/);
   assert.match(js, /sponsored noopener noreferrer/);
   assert.match(js, /noopener noreferrer nofollow sponsored/);

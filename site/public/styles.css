@@ -240,7 +240,8 @@ h3 { font-size: 1rem; margin: 1.35rem 0 .55rem; }
   justify-content: center;
   gap: .35rem;
   min-height: 2.35rem;
-  padding: .4rem .9rem;
+  max-width: 100%;
+  padding: .45rem .95rem;
   border-radius: 999px;
   border: 1px solid var(--accent);
   background: var(--accent);
@@ -249,8 +250,13 @@ h3 { font-size: 1rem; margin: 1.35rem 0 .55rem; }
   font-size: .86rem;
   font-family: inherit;
   text-decoration: none;
-  line-height: 1.3;
+  line-height: 1.35;
   letter-spacing: -0.01em;
+  white-space: normal;
+  text-align: center;
+  word-break: keep-all;
+  line-break: strict;
+  overflow-wrap: anywhere;
   transition: background .16s ease, border-color .16s ease, transform .16s ease;
 }
 .btn:hover, .affiliate-cta a:hover, .source-ad a:hover, .compare-source a:hover, .sim-card .btn:hover, td .btn:hover {
@@ -269,6 +275,8 @@ h3 { font-size: 1rem; margin: 1.35rem 0 .55rem; }
   color: var(--accent-hover);
   border-color: var(--accent-line);
 }
+.cta-label { display: inline; }
+.cta-pr { white-space: nowrap; }
 .pr-badge {
   display: inline-block;
   margin-left: .3rem;
@@ -284,6 +292,82 @@ h3 { font-size: 1rem; margin: 1.35rem 0 .55rem; }
 .affiliate-cta { margin: 1rem 0; }
 .affiliate-cta a { margin-right: .4rem; }
 .affiliate-note { margin: .35rem 0 .8rem; }
+
+.offer-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  list-style: none;
+  margin: .4rem 0 .25rem;
+  padding: 0;
+}
+.offer-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: .28rem .62rem;
+  border-radius: 10px;
+  font-size: .78rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0;
+  white-space: normal;
+}
+.offer-badge--campaign {
+  background: var(--accent);
+  color: #fff;
+  border: 1px solid var(--accent-hover);
+}
+.offer-badge--trial,
+.offer-badge--free {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  border: 1px solid var(--accent-line);
+}
+.offer-note {
+  margin: .15rem 0 .35rem;
+  color: var(--accent-hover);
+  font-size: .75rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.source-list { display: grid; gap: .85rem; margin: .6rem 0 1.2rem; }
+.source-item {
+  padding: 1rem 1.05rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.source-item__name { margin: 0 0 .55rem; font-size: 1rem; }
+.source-item .affiliate-cta { margin: 0 0 .7rem; }
+.source-item .affiliate-cta a,
+.compare-source .btn-cta,
+.sim-card .source-links .btn {
+  width: 100%;
+}
+.source-item .source-box { margin: .55rem 0 0; box-shadow: none; }
+.source-service { color: var(--fg); font-weight: 700; }
+.compare-service {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 1.05rem 1.1rem 1.1rem;
+  box-shadow: var(--shadow);
+}
+.compare-service h3 { margin: 0 0 .7rem; }
+.compare-service .compare-card {
+  box-shadow: none;
+  padding: .85rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+.compare-service .compare-card:first-of-type { border-top: 0; padding-top: 0; }
+.compare-official { margin: .7rem 0 0; font-size: .84rem; }
+.compare-service .compare-source { margin-top: .95rem; }
 
 .table-wrap {
   overflow-x: auto;
@@ -633,9 +717,20 @@ tbody tr:hover td { background: #fcfcfd; }
 .sim-card h4 { margin: 0 0 .25rem; font-size: .95rem; }
 .sim-card p { margin: 0 0 .3rem; }
 .sim-card .source-links a { white-space: normal; }
+.sim-plan {
+  padding: .7rem 0 .15rem;
+  border-top: 1px solid var(--line);
+}
+.sim-plan:first-of-type { border-top: 0; padding-top: .15rem; }
+.sim-plan-name {
+  margin: 0 0 .2rem;
+  color: var(--muted);
+  font-size: .84rem;
+  font-weight: 600;
+}
 .price { font-weight: 600; color: var(--fg); font-variant-numeric: tabular-nums; font-size: 1.02rem; word-break: keep-all; line-break: strict; }
 .tax-included { color: var(--fg); }
-.sim-card .source-links { margin: .15rem 0 .2rem; }
+.sim-card .source-links { margin: .55rem 0 .2rem; }
 .sim-card .source-links p { margin: .35rem 0 0; }
 .sim-card .source-links a { font-weight: 600; }
 
@@ -755,7 +850,7 @@ tbody tr:hover td { background: #fcfcfd; }
 
 @media (max-width: 960px) {
   .table-wrap, .scroll-hint { display: none; }
-  .compare-cards { display: grid; }
+  .compare-cards { display: grid; gap: .9rem; }
   .cards { grid-template-columns: 1fr 1fr; }
   .amazon-grid { grid-template-columns: 1fr 1fr; }
   .sim-result-head { align-items: flex-start; }
@@ -770,6 +865,12 @@ tbody tr:hover td { background: #fcfcfd; }
   .amazon-grid { grid-template-columns: 1fr; }
   .amazon-section { scroll-margin-top: 6.5rem; }
   .compare-card dl > div { grid-template-columns: 5.2rem 1fr; }
+  .offer-badge { font-size: .76rem; }
+  .source-item, .compare-service { padding: .9rem .9rem 1rem; }
+  .btn-cta, .affiliate-cta a, .sim-card .source-links .btn, .source-item .affiliate-cta a, .compare-source .btn-cta {
+    font-size: .8rem;
+    padding: .5rem .7rem;
+  }
   .fnav { justify-content: flex-start; }
 }
 

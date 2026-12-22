@@ -69,10 +69,10 @@ test('freee会計のA8リンクは株式会社Wizの申込導線だと分かるC
     const plan = pricing.plans.find((p) => p.serviceId === serviceId);
     const source = sourceBlockHtml(plan, affiliate, esc);
     const cell = tableSourceCellHtml(plan, affiliate, esc);
-    assert.match(source, /申込ページを見る（PR・広告）/, serviceId);
+    assert.match(source, /申込ページを見る(?:<span class="cta-pr">)?（PR・広告）/, serviceId);
     assert.match(source, new RegExp(FREEE_WIZ_NOTE), serviceId);
-    assert.doesNotMatch(source, /公式サイトを見る（PR・広告）/, serviceId);
-    assert.match(cell, /申込ページ（PR）/, serviceId);
+    assert.doesNotMatch(source, /公式サイトを見る(?:<span class="cta-pr">)?（PR・広告）/, serviceId);
+    assert.match(cell, /申込ページ(?:<span class="cta-pr">)?（PR）/, serviceId);
     assert.match(cell, /株式会社Wiz経由の申込導線/, serviceId);
     assert.doesNotMatch(source, /キャンペーン|割引|補助金|無料体験/, serviceId);
   }
@@ -82,7 +82,7 @@ test('マネーフォワードのA8リンクは公式サイトCTAのままにす
   for (const serviceId of ['mf-cloud-corp', 'mf-cloud-ind']) {
     const plan = pricing.plans.find((p) => p.serviceId === serviceId);
     const source = sourceBlockHtml(plan, affiliate, esc);
-    assert.match(source, /公式サイトを見る（PR・広告）/, serviceId);
+    assert.match(source, /公式サイトを見る(?:<span class="cta-pr">)?（PR・広告）/, serviceId);
     assert.doesNotMatch(source, /株式会社Wiz/, serviceId);
   }
 });
