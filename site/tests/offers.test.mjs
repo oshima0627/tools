@@ -126,7 +126,7 @@ test('公式出典欄はサービス名つきで、同一サービスのPRボタ
   for (const name of services) {
     assert.match(sourceHtml, new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), name);
   }
-  assert.equal((sourceHtml.match(/class="source-item"/g) || []).length, 6);
+  assert.equal((sourceHtml.match(/<article class="source-item/g) || []).length, 6);
   assert.equal((sourceHtml.match(/class="btn btn-cta"/g) || []).length, 6);
   assert.equal((sourceHtml.match(/申込ページを見る(?:<span class="cta-pr">)?（PR・広告）/g) || []).length, 2);
   assert.match(sourceHtml, /freee会計（法人）の申込ページを見る(?:<span class="cta-pr">)?（PR・広告）/);

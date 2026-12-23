@@ -88,7 +88,7 @@ test('トップ・分野・ツールページは Amazon セクションを出し
   assert.equal((home.match(/class="amazon-card"/g) || []).length, 4);
   assert.ok(home.indexOf('id="simulator"') < home.indexOf('amazon-section'));
   assert.ok(home.indexOf('amazon-section') < home.indexOf('consult-card'));
-  assert.match(home, /人数×機能別 月額・年額シミュレーター/);
+  assert.match(home, /STEP 1：利用人数をスライド/);
   assert.match(home, /styles\.css\?v=[0-9a-f]{8}/);
   assert.match(home, /領収書・請求書スキャナー/);
   assert.match(home, /ICカードリーダー/);

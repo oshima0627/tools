@@ -276,7 +276,7 @@ export function sourceBlockHtml(plan, affiliate, esc, staleHtml = '') {
   }
   const copy = affiliateCtaCopy(plan, link);
   const note = copy.sourceNote ? `<p class="note affiliate-note">${esc(copy.sourceNote)}</p>` : '';
-  return `${staleHtml}<article class="source-item"><h3 class="source-item__name">${esc(plan.name)}</h3><p class="affiliate-cta">${sponsoredAnchorHtml(link.href, copy.sourceLabel, esc, link)}${impressionPixelHtml(link.impressionUrl, esc, link)}</p>${note}${official}</article>`;
+  return `${staleHtml}<article class="source-item is-pr"><h3 class="source-item__name">${esc(plan.name)} <span class="pr-mark">PR</span></h3><p class="affiliate-cta">${sponsoredAnchorHtml(link.href, copy.sourceLabel, esc, link)}${impressionPixelHtml(link.impressionUrl, esc, link)}</p>${note}${official}</article>`;
 }
 
 export function sourceGroupHtml(group, affiliate, esc, staleHtml = '') {
@@ -299,7 +299,7 @@ export function sourceGroupHtml(group, affiliate, esc, staleHtml = '') {
   }
   const copy = affiliateCtaCopy(plan, link);
   const note = copy.sourceNote ? `<p class="note affiliate-note">${esc(copy.sourceNote)}</p>` : '';
-  return `${staleHtml}<article class="source-item" data-service-id="${esc(plan.serviceId)}"><h3 class="source-item__name">${esc(name)}</h3><p class="affiliate-cta">${sponsoredAnchorHtml(link.href, copy.sourceLabel, esc, link)}${impressionPixelHtml(link.impressionUrl, esc, link)}</p>${note}${official}</article>`;
+  return `${staleHtml}<article class="source-item is-pr" data-service-id="${esc(plan.serviceId)}"><h3 class="source-item__name">${esc(name)} <span class="pr-mark">PR</span></h3><p class="affiliate-cta">${sponsoredAnchorHtml(link.href, copy.sourceLabel, esc, link)}${impressionPixelHtml(link.impressionUrl, esc, link)}</p>${note}${official}</article>`;
 }
 
 export function tableSourceCellHtml(plan, affiliate, esc) {
