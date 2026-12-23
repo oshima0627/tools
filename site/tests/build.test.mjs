@@ -58,7 +58,7 @@ test('invoice page shows quote-only labels without fabricated amounts', () => {
 
 test('home page has the live simulator', () => {
   const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
-  assert.match(html, /人数×機能別 月額・年額シミュレーター/);
+  assert.match(html, /STEP 1：利用人数をスライド/);
   assert.match(html, /id="simulator"/);
   assert.match(html, /engine\.js\?v=[0-9a-f]{8}/);
   assert.match(html, /simulator\.js\?v=[0-9a-f]{8}/);

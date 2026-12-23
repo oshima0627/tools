@@ -6,6 +6,7 @@
   const dataUrl = root.getAttribute('data-pricing') || '/pricing-data.json';
   const affiliateUrl = root.getAttribute('data-affiliate') || '/affiliate-links.json';
   const lockedCategory = root.getAttribute('data-category') || '';
+  const singleCategory = root.getAttribute('data-single-category') === 'true' || Boolean(lockedCategory);
 
   const els = {
     headcount: root.querySelector('[name="headcount"]'),
@@ -18,6 +19,8 @@
     resultMeta: root.querySelector('[data-result-meta]'),
     copyBtn: root.querySelector('[data-copy-estimate]'),
     quick: [...root.querySelectorAll('[data-headcount]')],
+    headcountLabel: root.querySelector('[data-headcount-label]'),
+    catMins: [...root.querySelectorAll('[data-cat-min]')],
   };
 
   let lastCopyText = '';
@@ -61,45 +64,8 @@
     els.quick.forEach((btn) => {
       btn.setAttribute('aria-pressed', Number(btn.getAttribute('data-headcount')) === n ? 'true' : 'false');
     });
+    if (els.headcountLabel) els.headcountLabel.textContent = n + '人';
     return n;
-  }
-
-  function bindAccordion() {
-    const details = root.querySelector('details.sim-more');
-    if (!details) return;
-    const summary = details.querySelector('summary');
-    const panel = details.querySelector('.acc-panel');
-    const inner = panel && panel.querySelector('.acc-inner');
-    if (!summary || !panel || !inner) return;
-    summary.setAttribute('aria-expanded', details.open ? 'true' : 'false');
-    summary.addEventListener('click', (event) => {
-      event.preventDefault();
-      if (details.open) {
-        panel.style.height = inner.offsetHeight + 'px';
-        panel.getBoundingClientRect();
-        panel.style.height = '0px';
-        const done = (e) => {
-          if (e.propertyName !== 'height') return;
-          details.open = false;
-          panel.style.height = '';
-          panel.removeEventListener('transitionend', done);
-          summary.setAttribute('aria-expanded', 'false');
-        };
-        panel.addEventListener('transitionend', done);
-        return;
-      }
-      details.open = true;
-      panel.style.height = '0px';
-      panel.getBoundingClientRect();
-      panel.style.height = inner.offsetHeight + 'px';
-      const done = (e) => {
-        if (e.propertyName !== 'height') return;
-        panel.style.height = 'auto';
-        panel.removeEventListener('transitionend', done);
-      };
-      panel.addEventListener('transitionend', done);
-      summary.setAttribute('aria-expanded', 'true');
-    });
   }
 
   function attendanceOn(categories) {
@@ -242,7 +208,6 @@
         impressionPixel(link) +
         '</p>' +
         wizNote +
-        officialNotes(groupPlans) +
         '</div>'
       );
     }
@@ -252,9 +217,7 @@
       esc(plan.pricingUrl) +
       '" rel="noopener noreferrer">' +
       esc(officialLabel) +
-      '</a></p>' +
-      officialNotes(groupPlans) +
-      '</div>'
+      '</a></p></div>'
     );
   }
 
@@ -272,6 +235,48 @@
       map[plan.serviceId].items.push({ row: row, plan: plan });
     }
     return groups;
+  }
+
+  function featuredItem(group) {
+    const priced = group.items.filter((item) => item.row.status === 'priced' && item.row.monthly != null);
+    priced.sort((a, b) => a.row.monthly - b.row.monthly || a.row.planId.localeCompare(b.row.planId));
+    return priced[0] || group.items[0];
+  }
+
+  function groupMonthly(group) {
+    const featured = featuredItem(group);
+    return featured && featured.row.status === 'priced' ? featured.row.monthly : Number.POSITIVE_INFINITY;
+  }
+
+  function spreadPrCards(groups, affiliate) {
+    const decorated = groups.map((group) => {
+      const link = Engine.officialHref(group.plan, affiliate);
+      return { group: group, sponsored: Boolean(link && link.sponsored), monthly: groupMonthly(group) };
+    });
+    decorated.sort((a, b) => a.monthly - b.monthly || a.group.serviceId.localeCompare(b.group.serviceId));
+    const pr = decorated.filter((item) => item.sponsored);
+    const rest = decorated.filter((item) => !item.sponsored);
+    if (!pr.length || !rest.length) return decorated.map((item) => item.group);
+    const out = [];
+    let pi = 0;
+    let ri = 0;
+    while (pi < pr.length || ri < rest.length) {
+      const lastPr = out.length ? Engine.officialHref(out[out.length - 1].plan, affiliate).sponsored : false;
+      if (lastPr && ri < rest.length) {
+        out.push(rest[ri].group);
+        ri += 1;
+      } else if (!lastPr && pi < pr.length && (ri >= rest.length || pr[pi].monthly <= rest[ri].monthly)) {
+        out.push(pr[pi].group);
+        pi += 1;
+      } else if (ri < rest.length) {
+        out.push(rest[ri].group);
+        ri += 1;
+      } else {
+        out.push(pr[pi].group);
+        pi += 1;
+      }
+    }
+    return out;
   }
 
   function audienceLabel(value) {
@@ -294,17 +299,87 @@
     });
   }
 
-  function updateResultMeta(input, sim) {
+  function updateCategoryMins(data, input) {
+    if (!els.catMins.length) return;
+    const cats = (data.categories || []).map((c) => c.id);
+    for (let i = 0; i < els.catMins.length; i += 1) {
+      const el = els.catMins[i];
+      const cat = el.getAttribute('data-cat-min');
+      if (!cat || cats.indexOf(cat) < 0) continue;
+      const sim = Engine.simulate(data, { ...input, categories: [cat] });
+      const priced = (sim.byCategory[cat] || []).filter((row) => row.status === 'priced' && row.monthly != null);
+      if (!priced.length) {
+        el.textContent = '要見積もりを含む';
+        continue;
+      }
+      priced.sort((a, b) => a.monthly - b.monthly);
+      const min = priced[0];
+      const yen = Engine.formatYen ? Engine.formatYen(min.monthly) : Math.round(min.monthly).toLocaleString('ja-JP') + '円';
+      el.textContent = '月額 ' + yen + '〜';
+    }
+  }
+
+  function updateResultMeta(input, sim, catName) {
     if (!els.resultMeta) return;
+    const catLabel = input.categories.map((id) => catName[id] || id).join('・');
     els.resultMeta.textContent =
+      'STEP 3：' +
       audienceLabel(input.audience) +
       '・' +
       input.headcount +
       '人・' +
       cycleLabel(input.cycle) +
-      ' の試算結果（' +
+      'の即見積もり結果（' +
+      catLabel +
+      '・' +
       resultCount(sim) +
       '件）';
+  }
+
+  function planDetailHtml(item) {
+    const row = item.row;
+    const plan = item.plan;
+    let html = '<div class="sim-plan" data-plan-id="' + esc(row.planId) + '">';
+    html += '<p class="sim-plan-name">' + esc(row.plan) + '</p>';
+    html += offerBadges(plan);
+    if (row.status === 'priced') {
+      html +=
+        '<p class="price' +
+        (row.tax === 'included' ? ' tax-included' : '') +
+        '">月額 ' +
+        esc(row.displayMonthly) +
+        ' ／ 年額 ' +
+        esc(row.displayAnnual) +
+        '</p>';
+    } else {
+      html += '<p class="price">' + esc(row.displayMonthly) + '</p>';
+    }
+    html += '<p class="note">税区分: ' + esc(row.taxLabel) + '</p>';
+    if (row.notes && row.notes.length) {
+      const notes = row.notes.filter((n) => n !== row.displayMonthly).slice(0, 4);
+      if (notes.length) html += '<p class="note">' + esc(notes.join(' / ')) + '</p>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function featuredPriceHtml(item) {
+    const row = item.row;
+    if (row.status === 'priced' && row.monthly != null) {
+      const yen = Engine.formatYen ? Engine.formatYen(row.monthly) : Math.round(row.monthly).toLocaleString('ja-JP') + '円';
+      const annual = row.displayAnnual || '';
+      const taxBit = row.tax === 'not_stated' || row.tax === 'unknown' ? '公式ページに税区分記載なし' : '税込';
+      return (
+        '<div class="quote-price price-box"><strong>' +
+        esc(yen) +
+        '/月</strong><span>年額 ' +
+        esc(annual) +
+        ' ／ ' +
+        esc(taxBit) +
+        '</span></div>'
+      );
+    }
+    return '<div class="quote-price price-box"><strong>' + esc(row.displayMonthly) + '</strong><span>公式条件を確認してください</span></div>';
   }
 
   function buildCopyText(data, input, sim, catName) {
@@ -348,48 +423,39 @@
 
     for (const cat of sim.categories) {
       const rows = categoryRows(sim, cat);
-      html += '<h3>' + (catName[cat] || cat) + '</h3>';
-      html += '<div class="sim-cards">';
+      if (!singleCategory || sim.categories.length > 1) {
+        html += '<h3>' + (catName[cat] || cat) + '</h3>';
+      }
+      html += '<div class="sim-cards quote-grid">';
       if (!rows.length) {
         html += '<p class="note">該当するプランはありません。</p>';
       }
-      const groups = groupRowsByService(rows, data);
+      const groups = spreadPrCards(groupRowsByService(rows, data), affiliate);
       for (const group of groups) {
+        const featured = featuredItem(group);
+        const link = Engine.officialHref(group.plan, affiliate);
+        const sponsored = Boolean(link && link.sponsored);
         html +=
-          '<article class="sim-card sim-service" data-service-id="' +
+          '<article class="sim-card quote-card sim-service' +
+          (sponsored ? ' is-pr' : '') +
+          '" data-service-id="' +
           esc(group.serviceId) +
           '" data-cat="' +
           esc(cat) +
           '">';
+        html += '<div class="quote-card__top sim-card__top">';
+        html += offerBadges(featured.plan);
+        if (sponsored) html += '<span class="pr-mark">PR</span>';
+        html += '</div>';
         html += '<h4>' + esc(group.name) + '</h4>';
-        for (const item of group.items) {
-          const row = item.row;
-          const plan = item.plan;
-          html += '<div class="sim-plan" data-plan-id="' + esc(row.planId) + '">';
-          html += '<p class="sim-plan-name">' + esc(row.plan) + '</p>';
-          html += offerBadges(plan);
-          if (row.status === 'priced') {
-            html +=
-              '<p class="price' +
-              (row.tax === 'included' ? ' tax-included' : '') +
-              '">月額 ' +
-              esc(row.displayMonthly) +
-              ' ／ 年額 ' +
-              esc(row.displayAnnual) +
-              '</p>';
-          } else {
-            html += '<p class="price">' + esc(row.displayMonthly) + '</p>';
-          }
-          html += '<p class="note">税区分: ' + esc(row.taxLabel) + '</p>';
-          if (row.notes && row.notes.length) {
-            const notes = row.notes
-              .filter((n) => n !== row.displayMonthly)
-              .filter((n) => n.indexOf('公式にキャンペーン記載あり') !== 0)
-              .slice(0, 3);
-            if (notes.length) html += '<p class="note">' + esc(notes.join(' / ')) + '</p>';
-          }
-          html += '</div>';
-        }
+        html += '<p class="quote-plan sim-plan-name">' + esc(featured.row.plan) + '</p>';
+        html += featuredPriceHtml(featured);
+        html += '<details><summary>プラン内訳・前提・出典</summary><div class="fold-body">';
+        for (const item of group.items) html += planDetailHtml(item);
+        html += officialNotes(group.items.map((item) => item.plan));
+        html +=
+          '<p class="note">試算は概算です。オプション・キャンペーン・契約条件により実際の請求額は異なります。</p>';
+        html += '</div></details>';
         html += sourceLinks(
           group.plan,
           affiliate,
@@ -400,6 +466,7 @@
       html += '</div>';
     }
 
+    html += '<details class="notes-fold"><summary>人数の扱いと試算の前提</summary><div class="fold-body">';
     html += '<p class="note">' + (Engine.HEADCOUNT_NOTES[input.categories[0]] || '') + '</p>';
     if (input.categories.length > 1) {
       html += '<p class="note">人数の意味は分野ごとに異なります。会計は利用者、勤怠は従業員、チャットはユーザーとして公式条件に当てています。</p>';
@@ -433,14 +500,16 @@
       }
     }
     html +=
-      '<p class="note">試算は概算です。オプション・キャンペーン・契約条件により実際の請求額は異なります。掲載順位は料金の計算結果であり、報酬の有無では変えていません。</p>';
+      '<p class="note">試算は概算です。オプション・キャンペーン・契約条件により実際の請求額は異なります。広告カードは同一画面で連続しすぎないよう並べています。</p>';
+    html += '</div></details>';
     els.out.innerHTML = html;
   }
 
   function render(data, affiliate, input, rebuildCandidates) {
     const sim = Engine.simulate(data, input);
     const catName = Object.fromEntries((data.categories || []).map((c) => [c.id, c.name]));
-    updateResultMeta(input, sim);
+    updateResultMeta(input, sim, catName);
+    updateCategoryMins(data, input);
     if (rebuildCandidates) renderCandidates(data, affiliate, input, sim, catName);
     lastCopyText = buildCopyText(data, input, sim, catName);
   }
@@ -509,7 +578,11 @@
 
   root.addEventListener('input', (ev) => {
     if (ev.target && ev.target.closest && ev.target.closest('[data-sim-out]')) return;
-    if (ev.target && ev.target.id === 'headcount-range') syncHeadcount(ev.target.value, 'range');
+    if (ev.target && ev.target.id === 'headcount-range') {
+      syncHeadcount(ev.target.value, 'range');
+      runNow();
+      return;
+    }
     if (ev.target && ev.target.name === 'headcount') syncHeadcount(ev.target.value, 'number');
     run();
   });
@@ -518,6 +591,8 @@
     run();
   });
   root.addEventListener('click', (ev) => {
+    const more = ev.target.closest('a.cat-more');
+    if (more) return;
     const quick = ev.target.closest('[data-headcount]');
     if (quick && root.contains(quick)) {
       syncHeadcount(quick.getAttribute('data-headcount'), 'quick');
@@ -525,7 +600,6 @@
     }
   });
 
-  bindAccordion();
   if (els.copyBtn) els.copyBtn.addEventListener('click', copyEstimate);
 
   Promise.all([

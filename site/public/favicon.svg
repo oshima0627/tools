@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="業務ツール見積もり帳">
-  <rect width="64" height="64" rx="12" fill="#0D9488"/>
-  <rect x="14" y="16" width="36" height="8" rx="2" fill="#ffffff"/>
-  <rect x="14" y="28" width="24" height="8" rx="2" fill="#CCFBF1"/>
-  <rect x="14" y="40" width="30" height="8" rx="2" fill="#ffffff"/>
+  <rect width="64" height="64" rx="16" fill="#0284C7"/>
+  <path d="M18 44V28M32 44V20M46 44V32" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="18" cy="22" r="4" fill="#F97316"/>
+  <circle cx="32" cy="14" r="4" fill="#F97316"/>
+  <circle cx="46" cy="26" r="4" fill="#F97316"/>
 </svg>
